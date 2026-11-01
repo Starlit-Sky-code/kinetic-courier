@@ -498,27 +498,47 @@ function drawStart(){
 }
 function drawAngleReferences(p){
   if(!state.settings.showRef||p.type!=='ramp')return;
-  const a=p.a,b=p.b,dy=Math.abs(a.y-b.y);if(dy<3)return;
-  const lower=a.y>b.y?a:b,upper=a.y>b.y?b:a,dirX=upper.x>=lower.x?1:-1;
-  const hLen=Math.max(130,Math.abs(upper.x-lower.x)+70);
-  ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle='rgba(110,125,145,.85)';ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.moveTo(lower.x-dirX*15,lower.y);ctx.lineTo(lower.x+dirX*hLen,lower.y);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(upper.x,upper.y-15);ctx.lineTo(upper.x,lower.y+25);ctx.stroke();ctx.restore();
-  const ix=upper.x,iy=lower.y;
-  ctx.save();ctx.setLineDash([]);ctx.strokeStyle='rgba(90,105,125,.95)';ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(ix-dirX*11,iy);ctx.lineTo(ix-dirX*11,iy-11);ctx.lineTo(ix,iy-11);ctx.stroke();ctx.restore();
-  const radius=Math.min(50,Math.hypot(upper.x-lower.x,upper.y-lower.y)*.45);
-  const startAngle=dirX>0?0:Math.PI;const endAngle=Math.atan2(upper.y-lower.y,upper.x-lower.x);
-  let diff=endAngle-startAngle;while(diff>Math.PI)diff-=2*Math.PI;while(diff<-Math.PI)diff+=2*Math.PI;
-  const steps=30;
-  ctx.save();ctx.strokeStyle='rgba(143,168,208,.35)';ctx.lineWidth=6;ctx.beginPath();
-  for(let i=0;i<=steps;i++){const t=i/steps,ang=startAngle+diff*t;const x=lower.x+Math.cos(ang)*radius,y=lower.y+Math.sin(ang)*radius;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
-  ctx.stroke();ctx.restore();
-  ctx.save();ctx.strokeStyle=C.ramp;ctx.lineWidth=2.5;ctx.beginPath();
-  for(let i=0;i<=steps;i++){const t=i/steps,ang=startAngle+diff*t;const x=lower.x+Math.cos(ang)*radius,y=lower.y+Math.sin(ang)*radius;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
-  ctx.stroke();ctx.restore();
-  const midAngle=startAngle+diff/2;const textX=lower.x+Math.cos(midAngle)*(radius+30),textY=lower.y+Math.sin(midAngle)*(radius+30);
-  const deg=Math.abs(diff)*180/Math.PI;drawLabel(textX,textY,deg.toFixed(1)+'°',C.ramp);
+  const a=p.a,b=p.b;
+  if(Math.abs(a.y-b.y)<3)return;
+  const lower=a.y>b.y?a:b,upper=a.y>b.y?b:a;
+  const dirX=upper.x>=lower.x?1:-1;
+  const dx=upper.x-lower.x,dy=upper.y-lower.y;
+  const len=Math.hypot(dx,dy)||1;
+  const radius=clamp(len*.42,30,52);
+  ctx.save();
+  /* 水平 + 竖直参考线，组成直角三角形 */
+  ctx.setLineDash([6,5]);ctx.strokeStyle='rgba(110,125,145,.7)';ctx.lineWidth=1.4;ctx.lineCap='butt';
+  ctx.beginPath();ctx.moveTo(lower.x,lower.y);ctx.lineTo(lower.x+dirX*(Math.abs(dx)+46),lower.y);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(upper.x,upper.y);ctx.lineTo(upper.x,lower.y);ctx.stroke();
+  ctx.setLineDash([]);
+  /* 直角标记 */
+  ctx.strokeStyle='rgba(90,105,125,.9)';ctx.lineWidth=1.8;
+  ctx.beginPath();
+  ctx.moveTo(upper.x+dirX*13,lower.y);
+  ctx.lineTo(upper.x+dirX*13,lower.y-13*Math.sign(dy||1));
+  ctx.lineTo(upper.x,lower.y-13*Math.sign(dy||1));
+  ctx.stroke();
+  /* 角度弧（在坡面之上画，不会被坡体盖住） */
+  const ang0=dirX>0?0:Math.PI;
+  const ang1=Math.atan2(dy,dx);
+  let diff=ang1-ang0;
+  while(diff>Math.PI)diff-=2*Math.PI;
+  while(diff<-Math.PI)diff+=2*Math.PI;
+  const arc=(r,style,width)=>{
+    ctx.strokeStyle=style;ctx.lineWidth=width;ctx.beginPath();
+    for(let i=0;i<=32;i++){const ang=ang0+diff*i/32,x=lower.x+Math.cos(ang)*r,y=lower.y+Math.sin(ang)*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+    ctx.stroke();
+  };
+  ctx.lineCap='round';
+  arc(radius,'rgba(143,168,208,.32)',7);
+  arc(radius,C.ramp,2.2);
+  /* 弧两端的小刻度 */
+  ctx.strokeStyle='rgba(143,168,208,.8)';ctx.lineWidth=1.6;
+  for(const ang of [ang0,ang0+diff]){
+    const c=Math.cos(ang),s2=Math.sin(ang);
+    ctx.beginPath();ctx.moveTo(lower.x+c*(radius-4),lower.y+s2*(radius-4));ctx.lineTo(lower.x+c*(radius+5),lower.y+s2*(radius+5));ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /* ============ 场可视化 ============ */
@@ -643,7 +663,6 @@ function drawElectricFieldLines(p){
 function drawPart(p,isSel){
   const def=COMPONENTS[p.type];if(!def)return;
   drawFieldVisualization(p);
-  if(isSel&&p.type==='ramp')drawAngleReferences(p);
   if(p.type==='magnet')return drawMagnet(p,isSel);
   if(p.type==='efield')return drawEField(p,isSel);
   if(p.type==='coil')return drawCoil(p,isSel);
@@ -653,6 +672,8 @@ function drawPart(p,isSel){
   if(p.type==='rotor')return drawRotor(p,isSel);
   if(p.type==='spike')return drawSpike(p,isSel);
   if(p.type==='piston')return drawPiston(p,isSel);
+  if(p.type==='spring')return drawSpring(p,isSel);
+  if(p.type==='fan')return drawFan(p,isSel);
   const col=def.color,hi=def.hi;ctx.lineCap='round';
   if(isSel){ctx.save();ctx.shadowColor='rgba(108,140,255,.5)';ctx.shadowBlur=14;ctx.strokeStyle='rgba(108,140,255,.25)';ctx.lineWidth=22;ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();ctx.restore();}
   ctx.save();ctx.shadowColor='rgba(163,177,198,.7)';ctx.shadowBlur=7;ctx.shadowOffsetY=4;ctx.strokeStyle=col;ctx.lineWidth=p.type==='wall'?16:12;ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();ctx.restore();
@@ -666,9 +687,10 @@ function drawPart(p,isSel){
   if(p.type==='bouncy'){ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=2;ctx.beginPath();const n=Math.max(4,Math.floor(L/20));for(let i=0;i<=n;i++){const t=i/n,cx=p.a.x+dx*t,cy=p.a.y+dy*t,off=Math.sin(t*Math.PI*4)*4,xx=cx+px*off,yy=cy+py*off;if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);}ctx.stroke();}
   if(p.type==='fan'){ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=2.5;for(let i=0;i<3;i++){const t=(i+1)/4,cx=p.a.x+dx*t,cy=p.a.y+dy*t,len=16+i*4;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+px*len,cy+py*len);ctx.stroke();ctx.beginPath();ctx.moveTo(cx+px*len,cy+py*len);ctx.lineTo(cx+px*len-ux*5-px*5,cy+py*len-uy*5-py*5);ctx.moveTo(cx+px*len,cy+py*len);ctx.lineTo(cx+px*len+ux*5-px*5,cy+py*len+uy*5-py*5);ctx.stroke();}}
   if(p.type==='lever'){const mx=(p.a.x+p.b.x)/2,my=(p.a.y+p.b.y)/2,bx=mx+px*16,by=my+py*16;ctx.fillStyle=hi;ctx.beginPath();ctx.moveTo(bx+ux*10,by+uy*10);ctx.lineTo(bx-ux*10,by-uy*10);ctx.lineTo(bx,by+px*14);ctx.closePath();ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();}
-  if(isSel)drawHandles(p);
   const mx=(p.a.x+p.b.x)/2,my=(p.a.y+p.b.y)/2;
-  if(p.type==='ramp')drawLabel(mx,my-26,'θ='+rampAngle(p).toFixed(1)+'°',col);
+  if(p.type==='ramp'&&isSel)drawAngleReferences(p);
+  if(isSel)drawHandles(p);
+  if(p.type==='ramp')drawLabel(mx+px*24,my+py*24,'θ='+rampAngle(p).toFixed(1)+'°',col);
   else if(p.type==='spring')drawLabel(mx,my-26,'k='+(p.k||state.settings.springK),col);
   else if(p.type==='belt')drawLabel(mx,my-26,'v='+(p.speed||state.settings.beltSpeed),col);
   else if(p.type==='fan')drawLabel(mx,my-26,'F='+(p.fanPower||state.settings.fanPower),col);
@@ -791,6 +813,93 @@ function drawBooster(p,isSel){
   drawLabel((p.a.x+p.b.x)/2,(p.a.y+p.b.y)/2-30,'加速 F='+(p.boostPower||state.settings.boostPower),C.boost);
   if(isSel)drawHandles(p);
 }
+
+/* ---- 弹簧 / 风扇（专用外观） ---- */
+function drawSpring(p,isSel){
+  const def=COMPONENTS.spring,col=def.color,hi=def.hi;
+  const dx=p.b.x-p.a.x,dy=p.b.y-p.a.y,L=Math.hypot(dx,dy)||1;
+  const ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
+  if(isSel){
+    ctx.save();ctx.shadowColor='rgba(108,140,255,.45)';ctx.shadowBlur=14;
+    ctx.strokeStyle='rgba(108,140,255,.22)';ctx.lineWidth=26;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();ctx.restore();
+  }
+  const coils=Math.max(4,Math.round(L/15)),amp=Math.min(10,6+L*.015);
+  const zig=()=>{
+    ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);
+    for(let i=0;i<=coils;i++){
+      const t=i/coils;
+      const off=(i===0||i===coils)?0:(i%2?amp:-amp);
+      ctx.lineTo(p.a.x+dx*t+nx*off,p.a.y+dy*t+ny*off);
+    }
+  };
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.shadowColor='rgba(163,177,198,.75)';ctx.shadowBlur=7;ctx.shadowOffsetY=4;
+  zig();ctx.strokeStyle=col;ctx.lineWidth=5.5;ctx.stroke();
+  ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  zig();ctx.strokeStyle=hi;ctx.lineWidth=1.8;ctx.stroke();
+  /* 两端压板 */
+  ctx.strokeStyle=col;ctx.lineWidth=5;
+  for(const e of [p.a,p.b]){
+    ctx.beginPath();ctx.moveTo(e.x-nx*8,e.y-ny*8);ctx.lineTo(e.x+nx*8,e.y+ny*8);ctx.stroke();
+  }
+  ctx.restore();
+  if(isSel)drawHandles(p);
+  const mx=(p.a.x+p.b.x)/2,my=(p.a.y+p.b.y)/2;
+  drawLabel(mx+nx*24,my+ny*24,'k='+(p.k||state.settings.springK),col);
+}
+function drawFan(p,isSel){
+  const def=COMPONENTS.fan,col=def.color;
+  const mx=(p.a.x+p.b.x)/2,my=(p.a.y+p.b.y)/2;
+  const dx=p.b.x-p.a.x,dy=p.b.y-p.a.y,L=Math.hypot(dx,dy)||1;
+  const ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
+  const t=performance.now()/1000;
+  if(isSel){
+    ctx.save();ctx.shadowColor='rgba(108,140,255,.45)';ctx.shadowBlur=14;
+    ctx.strokeStyle='rgba(108,140,255,.22)';ctx.lineWidth=26;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();ctx.restore();
+  }
+  /* 底座滑杆 */
+  ctx.save();ctx.lineCap='round';
+  ctx.strokeStyle='rgba(122,176,192,.30)';ctx.lineWidth=11;
+  ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();
+  ctx.strokeStyle='rgba(122,176,192,.8)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();
+  /* 风带（法线方向） */
+  for(let k=1;k<=3;k++){
+    const d=R_FAN(k),w=L*.32;
+    ctx.strokeStyle='rgba(122,176,192,'+(.28-k*.06).toFixed(2)+')';
+    ctx.lineWidth=2.4;ctx.setLineDash([7,7]);ctx.lineDashOffset=-(t*30+k*7);
+    ctx.beginPath();
+    ctx.moveTo(mx-ux*w+nx*d,my-uy*w+ny*d);
+    ctx.lineTo(mx+ux*w+nx*d,my+uy*w+ny*d);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);ctx.restore();
+  /* 叶轮 */
+  const R=Math.min(24,Math.max(14,L*.3));
+  ctx.save();ctx.translate(mx,my);
+  ctx.beginPath();ctx.arc(0,0,R*1.45,0,Math.PI*2);
+  ctx.fillStyle='rgba(232,236,243,.85)';ctx.fill();
+  ctx.strokeStyle='rgba(122,176,192,.55)';ctx.lineWidth=2;ctx.stroke();
+  ctx.rotate(t*7);
+  for(let i=0;i<4;i++){
+    ctx.rotate(Math.PI/2);
+    ctx.beginPath();
+    ctx.moveTo(2,0);
+    ctx.quadraticCurveTo(R*.55,-R*.8,R*1.3,-R*.4);
+    ctx.quadraticCurveTo(R*.7,R*.4,2,2);
+    ctx.closePath();
+    ctx.fillStyle=i%2?'#a8d0e0':'#7ab0c0';ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1.2;ctx.stroke();
+  }
+  ctx.restore();
+  ctx.save();ctx.beginPath();ctx.arc(mx,my,5,0,Math.PI*2);ctx.fillStyle='#487a8b';ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
+  if(isSel)drawHandles(p);
+  drawLabel(mx+nx*(R+28),my+ny*(R+28),'F='+(p.fanPower||state.settings.fanPower),def.color);
+}
+function R_FAN(k){return 12+k*15;}
 
 /* ---- 动态障碍 ---- */
 function drawRotor(p,isSel){
@@ -2046,6 +2155,8 @@ function openPreview(key,anchor){
     pwWin.classList.add('show');
     positionPreview(anchor);
   }
+  /* 立刻按新 key 重绘一帧：否则窗口里会残留上一张卡片（切卡时串台） */
+  drawPreviewFrame(performance.now());
 }
 function positionPreview(anchor){
   const ww=pwWin.offsetWidth||352,wh=pwWin.offsetHeight||380;

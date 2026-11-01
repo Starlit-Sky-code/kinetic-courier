@@ -55,6 +55,19 @@ inject = """
       lv.goal={x:600,y:480,r:28};   // 跑完再挪到小球旁边，复现"终点圈压小球"
       state.mode='run';state.running=false;syncUI();render();
     }
+    if(scene==='looks2'){
+      state.parts=[];
+      state.parts.push({type:'ramp',a:{x:300,y:180},b:{x:120,y:400},cost:60,cd:0});
+      state.parts.push({type:'ramp',a:{x:520,y:180},b:{x:800,y:400},cost:60,cd:0});
+      state.selected=state.parts[0];refreshProps();syncUI();render();
+    }
+    if(scene==='looks'){
+      state.parts=[];
+      state.parts.push({type:'spring',a:{x:120,y:250},b:{x:360,y:250},cost:50,cd:0,k:1300});
+      state.parts.push({type:'fan',a:{x:120,y:430},b:{x:360,y:430},cost:50,cd:0,fanPower:2500});
+      state.parts.push({type:'ramp',a:{x:520,y:200},b:{x:820,y:420},cost:60,cd:0});
+      state.selected=state.parts[2];refreshProps();syncUI();render();
+    }
     if(scene==='magnet'){
       state.parts=[];
       const a={x:180,y:320},b={x:520,y:320};

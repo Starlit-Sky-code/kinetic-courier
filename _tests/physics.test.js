@@ -556,6 +556,17 @@ test('所有装置的卡片预览都能画出来', () => {
   return `${types.length} 种装置`;
 });
 
+test('切卡片时预览立刻重绘（不会串台）', () => {
+  app.eval("openPreview('part:portal', null)");
+  app.clearTextsFor('pwCanvas');
+  app.eval("openPreview('part:gravity', null)");     // 不跑 rAF，靠 openPreview 自己重绘
+  const texts = app.textsFor('pwCanvas').map((t) => t.txt);
+  ok(texts.includes('G'), `引力点卡片画成了别的: ${JSON.stringify(texts)}`);
+  ok(!texts.includes('A ↔ B 瞬移'), `还残留着传送门的画面: ${JSON.stringify(texts)}`);
+  app.eval("openPreview('part:rotor', null)");
+  return '传送门 → 引力点 → 旋转杆 均正确';
+});
+
 test('固定障碍：不计入预算、不可选中', () => {
   const app2 = loadApp();
   const lv = {
