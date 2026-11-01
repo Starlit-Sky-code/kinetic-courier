@@ -221,27 +221,61 @@
 <!-- 开始菜单 -->
 <div class="start-menu" id="startMenu">
   <div class="sm-card">
+    <div class="sm-hero">
+      <canvas id="smCv" width="1040" height="280"></canvas>
+      <span class="sm-hero-tag">演示</span>
+    </div>
+
     <div class="sm-head">
       <div class="sm-logo">力</div>
-      <div>
-        <h2>力学快递 · 电磁版</h2>
+      <div class="sm-titles">
+        <h2>力学快递<span>电磁版</span></h2>
         <p>拖拽画出轨道，用重力、弹力、电磁力把小球送进终点圈。</p>
       </div>
     </div>
-    <button class="sm-start" id="smStart">▶ 开始游戏</button>
-    <div class="sm-grid">
-      <button class="sm-item" id="smTutorial"><span>🎓</span>新手教程</button>
-      <button class="sm-item" id="smLevels"><span>📚</span>选择关卡</button>
-      <button class="sm-item" id="smDev"><span>🔧</span>开发者模式</button>
-      <button class="sm-item" id="smSettings"><span>⚙️</span>设置与编辑</button>
-      <button class="sm-item" id="smReset"><span>♻️</span>重置最佳成绩</button>
-      <button class="sm-item" id="smAboutBtn"><span>❓</span>关于本作</button>
+
+    <button class="sm-start" id="smStart">
+      <svg viewBox="0 0 24 24"><polygon points="7 4.5 19 12 7 19.5" fill="currentColor" stroke="none"/></svg>
+      <span>开始游戏</span>
+      <kbd>Enter</kbd>
+    </button>
+
+    <div class="sm-list">
+      <button class="sm-item" id="smTutorial">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="M6 10.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.5"/></svg></span>
+        <span class="tx"><b>新手教程</b><i>6 步看懂拖拽与运行</i></span><span class="arrow">›</span>
+      </button>
+      <button class="sm-item" id="smLevels">
+        <span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9 9.5V20"/></svg></span>
+        <span class="tx"><b>选择关卡</b><i>5 个内置关 + 自建关卡</i></span><span class="arrow">›</span>
+      </button>
+      <button class="sm-item dev" id="smDev">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="m8.5 8-4 4 4 4"/><path d="m15.5 8 4 4-4 4"/><path d="m13 5-2 14"/></svg></span>
+        <span class="tx"><b>开发者模式</b><i>不扣预算 · 导入导出 JSON</i></span><span class="arrow">›</span>
+      </button>
+      <button class="sm-item" id="smSettings">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg></span>
+        <span class="tx"><b>设置与编辑</b><i>物理参数 · 关卡编辑器</i></span><span class="arrow">›</span>
+      </button>
+      <button class="sm-item warn" id="smReset">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M3.6 13a9 9 0 1 0 2.5-6.3"/></svg></span>
+        <span class="tx"><b>重置最佳成绩</b><i>清空本地星标记录</i></span><span class="arrow">›</span>
+      </button>
+      <button class="sm-item" id="smAboutBtn">
+        <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5h.01"/></svg></span>
+        <span class="tx"><b>关于本作</b><i>玩法与存档说明</i></span><span class="arrow">›</span>
+      </button>
     </div>
+
     <div class="sm-about" id="smAbout">
       <b>力学快递</b> 是一个单文件物理沙盒：在画布上拖拽放置斜面、弹簧、传送带、磁铁、电场、传送门等装置，让小球从起点走到终点。<br>
       花费越少、用时越短，星级越高。所有关卡与最佳成绩都保存在浏览器本地，离线可用。
     </div>
-    <div class="sm-foot"><span>版本 <b>v1.1</b> · 单文件 · 离线可用</span><span>空格 暂停 · Ctrl+Z 撤销 · Delete 删除</span></div>
+
+    <div class="sm-foot">
+      <span id="smFootNote">v1.2 · 单文件 · 离线可用</span>
+      <span class="sm-keys"><kbd>空格</kbd>暂停<kbd>Ctrl Z</kbd>撤销<kbd>Del</kbd>删除</span>
+    </div>
   </div>
 </div>
 

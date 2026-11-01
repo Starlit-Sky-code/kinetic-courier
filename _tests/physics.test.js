@@ -475,6 +475,26 @@ test('曲线：点卡片开/关，再点同一张收起', () => {
   return '开/关/切换 正常';
 });
 
+console.log('\n\x1b[1m== 开始菜单 ==\x1b[0m');
+
+test('开始菜单：开关 / 开始 / 演示画面', () => {
+  app.eval('openStartMenu()');
+  ok(app.eval('state.menuOpen') === true, 'openStartMenu 没有置位 menuOpen');
+  ok(app.el('startMenu').classList.contains('show'), '菜单没有显示');
+  app.clearTextsFor('smCv');
+  app.eval('drawMenuHero(2400)');
+  const texts = app.textsFor('smCv').map((t) => t.txt);
+  ok(texts.includes('终'), `演示画面缺终点: ${JSON.stringify(texts)}`);
+  ok(texts.includes('+'), `演示画面缺小球: ${JSON.stringify(texts)}`);
+  app.eval('closeStartMenu()');
+  ok(app.eval('state.menuOpen') === false, 'closeStartMenu 没有清位');
+  ok(!app.el('startMenu').classList.contains('show'), '菜单没有隐藏');
+  app.eval('openStartMenu();startFromMenu()');
+  ok(app.eval('state.menuOpen') === false, 'startFromMenu 没有关闭菜单');
+  app.eval('endTutorial(false);closePreview()');
+  return '开关 / 演示 / 开始 正常';
+});
+
 console.log('\n\x1b[1m== 性能基准 ==\x1b[0m');
 
 test('物理吞吐：复杂场景每秒物理步数', () => {

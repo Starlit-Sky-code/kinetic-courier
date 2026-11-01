@@ -63,7 +63,7 @@ const BUILTIN_LEVELS=[
 
 /* ============ 状态 ============ */
 const state={li:3,mode:'edit',running:false,devMode:false,parts:[],undoStack:[],redoStack:[],selected:null,dragHandle:null,dragPart:null,drawing:null,pendingTerrain:null,editMode:'place',tool:'ramp',elapsed:0,acc:0,lastT:0,
-  stillT:0,stillPaused:false,chartKey:null,hist:null,
+  stillT:0,stillPaused:false,chartKey:null,hist:null,menuOpen:false,
   settings:{springK:1300,beltSpeed:400,fanPower:2500,magK:MAG_K_BASE,efield:4000,gravK:8000,boostPower:1500,timeScale:1,showForces:true,showTrail:true,showField:true,showRef:true,autoPause:true},
   customLevels:[],allLevels:[],bestMap:{},ball:{material:'positive',size:'medium',r:14,mass:1,charge:1,mag:0,bounce:.3,x:0,y:0,vx:0,vy:0,trail:[],contacts:[],emForces:[],portalCD:0}};
 
@@ -870,6 +870,7 @@ function loop(t){
   if(dt<0)dt=0;if(dt>.1)dt=.1;
   if(state.mode==='run'&&state.running){stepSimulation(dt);updateStatusText();}
   render();if(state.mode==='run')updateDetailPanel();
+  if(state.menuOpen)drawMenuHero(t);
   if(PW.open)drawPreviewFrame(t);
 }
 function stepOnce(){if(state.mode!=='run')return;state.running=false;physicsStep(DT);state.elapsed+=DT;updateStatusText();updateDetailPanel();syncUI();}
@@ -946,6 +947,7 @@ cv.addEventListener('pointerup',e=>{
   }
 });
 window.addEventListener('keydown',e=>{
+  if(state.menuOpen&&e.key==='Enter'){e.preventDefault();startFromMenu();return;}
   if((e.key==='Delete'||e.key==='Backspace')&&state.selected&&state.mode==='edit'&&state.editMode==='place'){
     pushUndo();state.parts=state.parts.filter(p=>p!==state.selected);state.selected=null;refreshProps();syncUI();
   }
@@ -1837,13 +1839,15 @@ $('pwClose').addEventListener('click',closePreview);
 /* ============ 开始菜单 ============ */
 function openStartMenu(){
   if(state.mode==='run'&&state.running){state.running=false;syncUI();}
+  state.menuOpen=true;_smTrail.length=0;
   $('startMenu').classList.add('show');
 }
-function closeStartMenu(){$('startMenu').classList.remove('show');}
+function closeStartMenu(){state.menuOpen=false;$('startMenu').classList.remove('show');}
+function startFromMenu(){closeStartMenu();if(!tutSeen())startTutorial();}
 function switchTab(id){const btn=document.querySelector('.tab[data-panel="'+id+'"]');if(btn)btn.click();}
 $('btnMenu').addEventListener('click',openStartMenu);
 $('startMenu').addEventListener('click',e=>{if(e.target.id==='startMenu')closeStartMenu();});
-$('smStart').addEventListener('click',()=>{closeStartMenu();if(!tutSeen())startTutorial();});
+$('smStart').addEventListener('click',startFromMenu);
 $('smTutorial').addEventListener('click',()=>{closeStartMenu();startTutorial();});
 $('smLevels').addEventListener('click',()=>{closeStartMenu();switchTab('tabSet');setTimeout(()=>{const l=$('levelList');if(l)l.scrollIntoView({block:'center'});},140);});
 $('smSettings').addEventListener('click',()=>{closeStartMenu();switchTab('tabSet');});
@@ -1852,8 +1856,98 @@ $('smAboutBtn').addEventListener('click',()=>$('smAbout').classList.toggle('show
 $('smReset').addEventListener('click',()=>{
   if(!confirm('重置所有关卡的最佳成绩？自定义关卡不会被删除。'))return;
   state.bestMap={};localStorage.removeItem('lxkd_best_v20');syncUI();
-  document.querySelector('.sm-foot span').textContent='已重置最佳成绩 ✓';
+  $('smFootNote').textContent='已重置最佳成绩 ✓';
 });
+
+/* ============ 开始菜单演示（小球沿地形滚向终点） ============ */
+const SM_W=520,SM_H=140,SM_R=8,SM_TOP=24,SM_V0=46,SM_G=170;
+let _smPath=null,_smTrail=[];
+function menuPath(){
+  if(_smPath)return _smPath;
+  const segs=[
+    [[6,SM_TOP],[72,SM_TOP],[98,42],[152,62]],
+    [[152,62],[198,82],[218,100],[270,105]],
+    [[270,105],[344,109],[418,102],[486,102]],
+  ];
+  const bez=(a,b,c,d,t)=>{const u=1-t;return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d;};
+  const out=[];
+  for(const [p0,p1,p2,p3] of segs){
+    for(let i=0;i<70;i++){
+      const t=i/70;
+      out.push({x:bez(p0[0],p1[0],p2[0],p3[0],t),y:bez(p0[1],p1[1],p2[1],p3[1],t)});
+    }
+  }
+  out.push({x:486,y:102});
+  const n=out.length;
+  for(let i=0;i<n;i++){
+    const a=out[Math.max(0,i-1)],b=out[Math.min(n-1,i+1)];
+    let tx=b.x-a.x,ty=b.y-a.y;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;
+    out[i].nx=ty;out[i].ny=-tx;          /* 指向轨道法线朝上的一侧 */
+  }
+  /* 时间表：越往下越快（v=√(v0²+2g·Δh)），所以小球是有重力感的 */
+  let acc=0;out[0].tg=0;
+  for(let i=1;i<n;i++){
+    const ds=Math.hypot(out[i].x-out[i-1].x,out[i].y-out[i-1].y);
+    const yMid=(out[i].y+out[i-1].y)*.5;
+    const v=Math.sqrt(SM_V0*SM_V0+2*SM_G*Math.max(0,SM_TOP-yMid));
+    acc+=ds/v;out[i].tg=acc;
+  }
+  _smPath=out;return out;
+}
+function drawMenuHero(ts){
+  const cv=$('smCv');if(!cv)return;
+  const c=cv.getContext('2d'),w=SM_W,h=SM_H,HW=5;   /* HW = 地形半厚 */
+  c.setTransform(2,0,0,2,0,0);
+  c.clearRect(0,0,w,h);
+  c.fillStyle='#e8ecf3';c.fillRect(0,0,w,h);
+  c.strokeStyle='rgba(210,217,228,.85)';c.lineWidth=1;c.beginPath();
+  for(let x=0;x<=w;x+=40){c.moveTo(x,0);c.lineTo(x,h);}
+  for(let y=0;y<=h;y+=30){c.moveTo(0,y);c.lineTo(w,y);}
+  c.stroke();
+
+  const pts=menuPath(),n=pts.length;
+  const trace=()=>{c.beginPath();c.moveTo(pts[0].x,pts[0].y);for(let i=1;i<n;i++)c.lineTo(pts[i].x,pts[i].y);};
+  /* 地形：与游戏内 drawTerrain 同一套画法 */
+  c.lineCap='round';c.lineJoin='round';
+  c.save();c.shadowColor='rgba(163,177,198,.6)';c.shadowBlur=7;c.shadowOffsetY=4;
+  trace();c.strokeStyle='#dbe1ea';c.lineWidth=HW*2+3;c.stroke();c.restore();
+  trace();c.strokeStyle='#c2cad8';c.lineWidth=HW*2;c.stroke();
+  c.beginPath();c.moveTo(pts[0].x,pts[0].y-4.5);for(let i=1;i<n;i++)c.lineTo(pts[i].x,pts[i].y-4.5);
+  c.strokeStyle='#dde3ec';c.lineWidth=3;c.stroke();
+
+  /* 终点 */
+  const g=pts[n-1],gy=g.y-HW-SM_R,pulse=1+Math.sin(ts/420)*.06;
+  c.save();c.setLineDash([6,5]);c.strokeStyle='rgba(200,160,64,.9)';c.lineWidth=2.4;
+  c.beginPath();c.arc(g.x,gy,13*pulse,0,Math.PI*2);c.stroke();c.restore();
+  c.fillStyle='#c8a040';c.font='bold 10px '+bodyFont();c.textAlign='center';c.textBaseline='middle';
+  c.fillText('终',g.x,gy+1);
+
+  /* 小球：按重力感时间表前进 */
+  const total=pts[n-1].tg||1;
+  const phase=(ts/1000)%total;
+  let i=1;while(i<n&&pts[i].tg<phase)i++;
+  const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i)];
+  const span=(b.tg-a.tg)||1,k=clamp((phase-a.tg)/span,0,1);
+  const px=a.x+(b.x-a.x)*k,py=a.y+(b.y-a.y)*k;
+  let nx=a.nx+(b.nx-a.nx)*k,ny=a.ny+(b.ny-a.ny)*k;
+  const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;
+  const bx=px+nx*(HW+SM_R),by=py+ny*(HW+SM_R);
+
+  if(!_smTrail.length||i<_smTrail[_smTrail.length-1].i)_smTrail.length=0;
+  _smTrail.push({x:bx,y:by,i});
+  if(_smTrail.length>40)_smTrail.shift();
+  for(let j=0;j<_smTrail.length;j++){
+    const al=(j+1)/_smTrail.length;
+    c.fillStyle='rgba(224,160,80,'+(.04+al*.3).toFixed(3)+')';
+    c.beginPath();c.arc(_smTrail[j].x,_smTrail[j].y,1+al*2.2,0,Math.PI*2);c.fill();
+  }
+  c.save();c.shadowColor='rgba(224,90,90,.35)';c.shadowBlur=8;c.shadowOffsetY=3;
+  const grad=c.createRadialGradient(bx-3,by-3,1,bx,by,SM_R);
+  grad.addColorStop(0,'#f2a0a0');grad.addColorStop(1,'#e05050');
+  c.beginPath();c.arc(bx,by,SM_R,0,Math.PI*2);c.fillStyle=grad;c.fill();c.restore();
+  c.fillStyle='rgba(255,255,255,.95)';c.font='bold 9px '+bodyFont();
+  c.fillText('+',bx,by+.5);
+}
 
 /* ============ 新手教程 ============ */
 const TUT_STEPS=[

@@ -84,6 +84,11 @@ inject = """
     if(ck){ try{ openChart(ck); }catch(e){ console.error(e); } }
     try{ fitCanvas(); }catch(e){}
     render();
+    if(q.get('menu')){
+      /* 画一帧后停掉菜单动画，截图才可复现（否则会被页面的 rAF 覆盖） */
+      try{ state.menuOpen=false; drawMenuHero(+(q.get('hmenusec')||2400)); }catch(e){}
+    }
+    if(q.get('about')){ try{ $('smAbout').classList.add('show'); }catch(e){} }
   });
 })();
 </script>
