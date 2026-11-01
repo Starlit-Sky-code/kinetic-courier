@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# 用法: _tests/shot.sh <输出名> [查询串] [宽x高]
+# 例:   _tests/shot.sh ui1 "?scene=idle" 1920x1080
+set -euo pipefail
+cd "$(dirname "$0")/.."
+NAME="${1:-shot}"; QS="${2:-}"; SIZE="${3:-1920x1080}"
+OUT="_tests/shots/${NAME}.png"
+DIR="/tmp/kc-shots"
+rm -rf "$DIR"; mkdir -p "$DIR"
+cp style.css app.js "$DIR"/
+# 注入：立刻关掉开始菜单、禁用动画，并按查询串摆场景，保证截图可复现
+python3 - "$DIR" <<'PY'
+import sys, io, os
+d = sys.argv[1]
+html = open('index.html', encoding='utf-8').read()
+inject = """
+<script>
+(function(){
+  const q=new URLSearchParams(location.search);
+  const st=document.createElement('style');
+  st.textContent='*{animation:none!important;transition:none!important}'+(q.get('menu')?'':'#startMenu,#modal{display:none!important}')+'.tut-layer{display:none!important}';
+  document.head.appendChild(st);
+  function showErr(msg){
+    let d=document.getElementById('__err');
+    if(!d){d=document.createElement('div');d.id='__err';
+      d.style.cssText='position:fixed;left:0;bottom:0;z-index:9999;background:#c0392b;color:#fff;font:12px/1.4 monospace;padding:6px 10px;max-width:100%;white-space:pre-wrap';
+      document.body.appendChild(d);}
+    d.textContent=(d.textContent?d.textContent+String.fromCharCode(10):'')+msg;
+  }
+  window.addEventListener('error',function(e){ showErr('JS ERROR: '+(e.message||e.error)); });
+  window.addEventListener('unhandledrejection',function(e){ showErr('REJECT: '+e.reason); });
+  window.addEventListener('load',function(){
+    if(!q.get('menu')){try{ closeStartMenu(); }catch(e){}}
+    try{ localStorage.clear(); }catch(e){}
+    const scene=q.get('scene')||'idle';
+    function runFrames(sec){
+      state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
+      let t=1;const n=Math.round(60*sec);
+      for(let i=0;i<n;i++){t+=1000/60;loop(t);}
+      state.running=false;syncUI();
+    }
+    if(scene==='rest'||scene==='chart'||scene==='forces'){
+      const lv=currentLevel();
+      lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
+      lv.start={x:560,y:300};lv.goal={x:900,y:120,r:28};
+      state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
+      if(scene==='forces'){
+        state.ball.material='ferro';updateBallPhysics();
+        state.parts.push({type:'magnet',a:{x:300,y:360},b:{x:380,y:360},cost:60,cd:0,magK:2e7});
+        state.parts.push({type:'gravity',a:{x:700,y:300},b:{x:720,y:300},cost:40,cd:0,gravK:20000});
+        state.parts.push({type:'fan',a:{x:360,y:500},b:{x:520,y:500},cost:40,cd:0,fanPower:2600});
+        state.settings.autoPause=false;
+      }
+      runFrames(1.8);
+      lv.goal={x:600,y:480,r:28};   // 跑完再挪到小球旁边，复现"终点圈压小球"
+      state.mode='run';state.running=false;syncUI();render();
+    }
+    if(scene==='select'){
+      state.parts=[];
+      const a={x:320,y:300},b={x:420,y:360};
+      state.parts.push({type:'magnet',a,b,cost:60,cd:0,magK:2e7});
+      state.selected=state.parts[0];refreshProps();syncUI();render();
+    }
+    if(scene==='still'){
+      const lv=currentLevel();
+      lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
+      lv.start={x:420,y:260};lv.goal={x:900,y:120,r:28};
+      state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
+      state.settings.autoPause=true;
+      state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
+      let t=1;for(let i=0;i<60*5;i++){t+=1000/60;loop(t);}
+      render();
+    }
+    if(scene==='flow'){
+      state.devMode=true;loadLevel(0);state.parts=[];
+      const P=(t,a,b)=>{const d=COMPONENTS[t];const len=Math.hypot(b.x-a.x,b.y-a.y);
+        state.parts.push({type:t,a,b,cost:Math.max(6,Math.round(len/d.costDiv)+d.baseCost),cd:0});};
+      P('ramp',{x:55,y:252},{x:250,y:299});
+      P('ramp',{x:250,y:299},{x:620,y:520});
+      runFrames(1.35);
+      render();
+    }
+    const ck=q.get('chart');
+    if(ck){ try{ openChart(ck); }catch(e){ console.error(e); } }
+    try{ fitCanvas(); }catch(e){}
+    render();
+  });
+})();
+</script>
+"""
+html = html.replace('</body>', inject + '</body>')
+open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(html)
+PY
+timeout 90 firefox --headless --profile /tmp/ffprof --window-size="${SIZE/x/,}" --screenshot="$PWD/$OUT" "file://$DIR/index.html${QS}" >/dev/null 2>&1 || true
+echo "$OUT"

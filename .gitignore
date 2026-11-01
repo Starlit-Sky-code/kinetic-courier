@@ -1,3 +1,11 @@
 .DS_Store
 Thumbs.db
 *.log
+
+# 无头截图产物（用 _tests/shot.sh 重新生成）
+_tests/shots/
+
+# 旧版单文件时期的截图 / 调试残留
+_shots/
+_t1.html
+_t2.html
