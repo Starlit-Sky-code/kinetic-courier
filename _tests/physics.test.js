@@ -314,6 +314,31 @@ test('第 2 关：弹簧弹射跨越断桥', () => {
   return `${r.t.toFixed(2)}s 送达`;
 });
 
+test('第 6 关：旋转杆走廊可通关', () => {
+  const r = playLevel(5, [['spring', { x: 39, y: 502 }, { x: 253, y: 560 }]], 8);
+  ok(r.done, `未送达，最近 ${r.minD.toFixed(0)}px`);
+  return `${r.t.toFixed(2)}s 送达（造价 67 / 预算 200）`;
+});
+test('第 7 关：跨过尖刺深沟', () => {
+  const r = playLevel(6, [['spring', { x: 33, y: 311 }, { x: 328, y: 400 }]], 8);
+  ok(r.done, `未送达，最近 ${r.minD.toFixed(0)}px`);
+  return `${r.t.toFixed(2)}s 送达（造价 81 / 预算 230）`;
+});
+test('第 8 关：穿过活塞闸门', () => {
+  const r = playLevel(7, [
+    ['booster', { x: 76, y: 456 }, { x: 327, y: 526 }],
+    ['spring', { x: 550, y: 459 }, { x: 840, y: 434 }],
+  ], 8);
+  ok(r.done, `未送达，最近 ${r.minD.toFixed(0)}px`);
+  return `${r.t.toFixed(2)}s 送达（造价 157 / 预算 210）`;
+});
+test('第 9 关：铁磁迷宫可通关', () => {
+  const r = playLevel(8, [['spring', { x: 39, y: 502 }, { x: 253, y: 560 }]], 8);
+  ok(r.done, `未送达，最近 ${r.minD.toFixed(0)}px`);
+  return `${r.t.toFixed(2)}s 送达（造价 67 / 预算 200）`;
+});
+
+
 console.log('\n\x1b[1m== 步进器 ==\x1b[0m');
 
 test('帧率无关：30fps 与 120fps 轨迹一致', () => {
@@ -473,6 +498,81 @@ test('曲线：点卡片开/关，再点同一张收起', () => {
   ok(app.eval('state.chartKey') === 'gf', '切换到另一张卡片失败');
   app.eval('closeChart()');
   return '开/关/切换 正常';
+});
+
+console.log('\n\x1b[1m== 新障碍 ==\x1b[0m');
+
+test('旋转杆：绕中点匀速转，一个周期回到原位', () => {
+  setLevel({ start: { x: 900, y: 100 }, goal: { x: 900, y: 900, r: 1 } });
+  const p = part('rotor', { x: 400, y: 300 }, { x: 520, y: 300 }, { spin: 2 });
+  app.eval('setPartMotion')(p, 'spin', { spin: 2 });
+  app.state.mode = 'run';
+  const mid = { x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 };
+  const r0 = Math.hypot(p.a.x - mid.x, p.a.y - mid.y);
+  steps(60);
+  const moved = Math.hypot(p.a.x - 400, p.a.y - 300);
+  ok(moved > 20, `旋转杆没有转起来 (${moved.toFixed(1)}px)`);
+  const r1 = Math.hypot(p.a.x - mid.x, p.a.y - mid.y);
+  near(r1, r0, 0.5, '旋转半径变化');
+  const total = Math.PI * 2 / 2;             // 周期 = 2π/ω
+  const n = Math.round(total / DT);
+  for (let i = 0; i < n - 60 - 1; i++) app.physicsStep(DT);
+  near(p.a.x, 400, 2.5, '一周期后 A 端 X');
+  near(p.a.y, 300, 2.5, '一周期后 A 端 Y');
+  return `周期 ${total.toFixed(2)}s，半径 ${r0.toFixed(0)}px 不变`;
+});
+
+test('活塞：上行时把静止的小球顶起来', () => {
+  setLevel({ start: { x: 260, y: 360 }, goal: { x: 900, y: 900, r: 1 }, terrain: [{ a: { x: 0, y: 620 }, b: { x: 960, y: 620 } }] });
+  const p = part('piston', { x: 200, y: 400 }, { x: 320, y: 400 }, { amp: 40, freq: .6 });
+  app.eval('setPartMotion')(p, 'slide', { amp: 40, freq: .6 });
+  app.state.mode = 'run';
+  let maxUp = 0;
+  for (let i = 0; i < 240; i++) {
+    app.physicsStep(DT);
+    maxUp = Math.min(maxUp, app.state.ball.vy);
+  }
+  ok(maxUp < -60, `没有被顶起来 vy=${maxUp.toFixed(1)}`);
+  return `最大上行速度 ${(-maxUp).toFixed(0)} px/s`;
+});
+
+test('尖刺：碰到判定失败', () => {
+  setLevel({ start: { x: 300, y: 300 }, goal: { x: 900, y: 900, r: 1 } });
+  part('spike', { x: 300, y: 340 }, { x: 420, y: 340 });
+  app.state.ball.x = 320; app.state.ball.y = 328; app.state.ball.vx = 0; app.state.ball.vy = 0;
+  app.physicsStep(DT);
+  ok(app.state.ball.stabbed === true, '没有触发尖刺判定');
+  app.resetBall();
+  ok(app.state.ball.stabbed === false, 'resetBall 没有清掉尖刺标记');
+  return '判定与重置正常';
+});
+
+test('所有装置的卡片预览都能画出来', () => {
+  const types = Object.keys(app.COMPONENTS);
+  for (const tp of types) {
+    app.eval(`drawPartPreview(PW.ctx, 1.2, '${tp}')`);
+  }
+  ok(types.includes('rotor') && types.includes('spike') && types.includes('piston'), '新装置没有注册');
+  return `${types.length} 种装置`;
+});
+
+test('固定障碍：不计入预算、不可选中', () => {
+  const app2 = loadApp();
+  const lv = {
+    name: 't', badge: '', budget: 100, refCost: 10,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 100, y: 100 }, goal: { x: 900, y: 100, r: 20 },
+    terrain: [{ a: { x: 0, y: 560 }, b: { x: 960, y: 560 } }],
+    props: [{ type: 'spike', a: { x: 300, y: 500 }, b: { x: 500, y: 500 } }],
+    parts: [],
+  };
+  app2.state.customLevels = [lv];          // 自定义关卡里才不会被 refreshLevels 冲掉
+  app2.eval('loadLevel')(app2.BUILTIN_LEVELS.length);
+  const fixed = app2.state.parts.filter((p) => p.fixed);
+  ok(fixed.length >= 1, '关卡自带的障碍没有载入');
+  ok(app2.totalCost() === 0, `固定障碍计入了预算: ${app2.totalCost()}`);
+  ok(app2.eval('hitPart')({ x: 400, y: 500 }) === null, '固定障碍竟然可以选中');
+  return `${fixed.length} 个固定障碍，预算 0`;
 });
 
 console.log('\n\x1b[1m== 开始菜单 ==\x1b[0m');

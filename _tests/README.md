@@ -8,6 +8,7 @@ node _tests/physics.test.js              # 24 项回归 / 正确性 / 稳定性 
 node _tests/golden.js --check            # 与 golden.json 里的基准轨迹比对（容差随场景）
 node _tests/golden.js --record           # 重新录制基准轨迹（改物理后需要重录时用）
 node _tests/bench.js _tests/baseline.app.js   # A/B 对比：同进程测旧/新两版引擎
+node _tests/solve.js 6                        # 随机搜索某关的通关方案（验证新关卡可解）
 _tests/shot.sh ui "?scene=rest" 1920x1080      # 无头 Firefox 截图（需要 /usr/bin/firefox）
 ```
 
@@ -21,6 +22,7 @@ _tests/shot.sh ui "?scene=rest" 1920x1080      # 无头 Firefox 截图（需要 
 | `bench.js` | 旧/新引擎同进程 A/B，输出 µs/步、µs/帧、每帧 `getComputedStyle` 次数 |
 | `baseline.app.js` | 优化前的 `app.js` 快照，仅供 `bench.js` 做 A/B 对比 |
 | `accuracy.js` | 同一步进器在 dt 与 dt/4 下的收敛性对比（单步误差估计） |
+| `solve.js` | 关卡求解器：随机搜装置组合，输出可通关方案（用于验证新关卡并生成回归用例） |
 | `shot.sh` / `shots/` | 无头 Firefox 截图：注入脚本摆场景（`scene=rest|forces|flow|still|select`）、开曲线（`chart=v`），输出到 `_tests/shots/` |
 
 ## 说明

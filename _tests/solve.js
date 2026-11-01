@@ -1,0 +1,118 @@
+'use strict';
+/* 关卡求解器：随机搜索可以通关的装置组合，用来验证新关卡确实可解。
+   用法：node _tests/solve.js <关卡序号(1 起)> [尝试次数]
+   输出：最优方案（可直接粘到测试里当回归用例）
+*/
+const { loadApp } = require('./harness');
+
+const app = loadApp();
+const LI = (parseInt(process.argv[2], 10) || 6) - 1;
+const TRIES = parseInt(process.argv[3], 10) || 900;
+
+let seed = 20241107;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+const rr = (a, b) => a + rnd() * (b - a);
+
+function costOf(type, a, b) {
+  const def = app.COMPONENTS[type];
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  return Math.max(6, Math.round(len / def.costDiv) + def.baseCost);
+}
+
+function candidate() {
+  const type = pick(['ramp', 'ramp', 'ramp', 'ramp', 'bouncy', 'spring', 'belt', 'booster', 'wall']);
+  const ax = rr(30, 780), ay = rr(120, 540);
+  if (type === 'booster') {
+    const len = rr(80, 300), ang = rr(-0.5, 0.5);
+    const b = { x: ax + Math.cos(ang) * len, y: ay + Math.sin(ang) * len };
+    return { type, a: { x: ax, y: ay }, b };
+  }
+  const len = rr(90, 330);
+  const ang = rr(-0.35, 0.75);          // 多为向右下
+  const b = { x: Math.min(920, ax + Math.cos(ang) * len), y: Math.min(560, ay + Math.sin(ang) * len) };
+  type.length;
+  return { type, a: { x: ax, y: ay }, b };
+}
+
+function evalParts(list) {
+  const lv = app.currentLevel();
+  app.state.parts = app.state.parts.filter((p) => p.fixed);
+  let cost = 0;
+  for (const c of list) {
+    const def = app.COMPONENTS[c.type];
+    const len = Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
+    if (len < app.MIN_LEN - 5) return { score: -1, done: false, why: 'too-short' };
+    const p = { type: c.type, a: { ...c.a }, b: { ...c.b }, cost: costOf(c.type, c.a, c.b), cd: 0 };
+    if (c.type === 'spring') p.k = app.state.settings.springK;
+    if (c.type === 'belt') p.speed = app.state.settings.beltSpeed;
+    if (c.type === 'booster') p.boostPower = app.state.settings.boostPower;
+    cost += p.cost;
+    app.state.parts.push(p);
+  }
+  if (cost > lv.budget) return { score: -1, done: false, why: 'over-budget', cost };
+  app.state.mode = 'run'; app.state.running = true;
+  app.state.elapsed = 0; app.state.acc = 0; app.state.lastT = 0;
+  app.resetBall();
+  const g = lv.goal;
+  let minD = 1e9;
+  for (let i = 0; i < 60 * 12; i++) {
+    app.eval('stepSimulation(1/60)');       /* 只跑物理，不渲染，快几十倍 */
+    const b = app.state.ball;
+    minD = Math.min(minD, Math.hypot(b.x - g.x, b.y - g.y));
+    if (app.state.mode !== 'run') break;
+  }
+  const done = app.state.mode === 'done';
+  return { done, minD, cost, t: app.state.elapsed, score: done ? 1e6 - cost : -minD };
+}
+
+function fmt(list) {
+  return list.map((c) => `${c.type} (${Math.round(c.a.x)},${Math.round(c.a.y)}) → (${Math.round(c.b.x)},${Math.round(c.b.y)})`).join('\n    ');
+}
+
+app.eval(`loadLevel(${LI})`);
+const lv = app.currentLevel();
+console.log(`关卡 ${LI + 1}：${lv.name} · 预算 ${lv.budget} · 起点 (${lv.start.x},${lv.start.y}) → 终点 (${lv.goal.x},${lv.goal.y})`);
+console.log(`固定障碍 ${app.state.parts.length} 个`);
+
+let best = null;
+const scored = [];
+for (let i = 0; i < TRIES; i++) {
+  const one = [candidate()];
+  const r = evalParts(one);
+  if (r.done && (!best || r.cost < best.cost)) { best = { list: one, ...r }; break; }
+  if (r.score > -1e8) scored.push({ list: one, score: r.score, minD: r.minD });
+}
+if (!best) {
+  scored.sort((a, b) => b.score - a.score);
+  const seeds = scored.slice(0, 12).map((s) => s.list[0]);
+  for (let i = 0; i < TRIES; i++) {
+    const one = [pick(seeds), candidate()];
+    const r = evalParts(one);
+    if (r.done && (!best || r.cost < best.cost)) { best = { list: one, ...r }; break; }
+    if (r.score > -1e8) scored.push({ list: one, score: r.score, minD: r.minD });
+  }
+}
+if (!best) {
+  scored.sort((a, b) => b.score - a.score);
+  const seeds = scored.slice(0, 10).map((s) => s.list);
+  for (let i = 0; i < TRIES * 2; i++) {
+    const base = pick(seeds);
+    const one = [...base, candidate()];
+    const r = evalParts(one);
+    if (r.done && (!best || r.cost < best.cost)) { best = { list: one, ...r }; break; }
+    if (r.score > -1e8) scored.push({ list: one, score: r.score, minD: r.minD });
+  }
+}
+
+if (best) {
+  console.log(`\n✓ 找到解法：成本 ${best.cost} / 预算 ${lv.budget}，用时 ${best.t.toFixed(2)}s`);
+  console.log('    ' + fmt(best.list));
+  console.log('\nJS:');
+  console.log(best.list.map((c) => `    ['${c.type}', { x: ${Math.round(c.a.x)}, y: ${Math.round(c.a.y)} }, { x: ${Math.round(c.b.x)}, y: ${Math.round(c.b.y)} }],`).join('\n'));
+} else {
+  scored.sort((a, b) => b.score - a.score);
+  console.log('\n✗ 没找到完整解法，最近距离：');
+  for (const s of scored.slice(0, 3)) console.log(`   ${s.minD.toFixed(0)}px  ${fmt(s.list)}`);
+  process.exitCode = 1;
+}

@@ -55,6 +55,13 @@ inject = """
       lv.goal={x:600,y:480,r:28};   // 跑完再挪到小球旁边，复现"终点圈压小球"
       state.mode='run';state.running=false;syncUI();render();
     }
+    if(scene==='magnet'){
+      state.parts=[];
+      const a={x:180,y:320},b={x:520,y:320};
+      state.parts.push({type:'magnet',a,b,cost:60,cd:0,magK:2e7});
+      state.parts.push({type:'coil',a:{x:700,y:300},b:{x:880,y:300},cost:60,cd:0,active:true,magK:2e7});
+      state.selected=state.parts[0];refreshProps();syncUI();render();
+    }
     if(scene==='select'){
       state.parts=[];
       const a={x:320,y:300},b={x:420,y:360};
@@ -79,6 +86,10 @@ inject = """
       P('ramp',{x:250,y:299},{x:620,y:520});
       runFrames(1.35);
       render();
+    }
+    if(q.get('tab')){ try{ document.querySelector('.tab[data-panel="'+q.get('tab')+'"]').click(); }catch(e){} }
+    if(q.get('level')){
+      try{ state.devMode=true; loadLevel(+q.get('level')-1); state.selected=null; refreshProps(); syncUI(); render(); }catch(e){}
     }
     const ck=q.get('chart');
     if(ck){ try{ openChart(ck); }catch(e){ console.error(e); } }
