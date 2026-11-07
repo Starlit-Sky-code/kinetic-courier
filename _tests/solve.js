@@ -35,6 +35,19 @@ function candidate() {
   return { type, a: { x: ax, y: ay }, b };
 }
 
+/* 两线段之间的最短距离 */
+function segDist(a1,a2,b1,b2){
+  const d=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+  const ptSeg=(p,a,b)=>{const abx=b.x-a.x,aby=b.y-a.y;const l2=abx*abx+aby*aby;let t=l2?((p.x-a.x)*abx+(p.y-a.y)*aby)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-(a.x+abx*t),p.y-(a.y+aby*t));};
+  const d1=ptSeg(a1,b1,b2),d2=ptSeg(a2,b1,b2),d3=ptSeg(b1,a1,a2),d4=ptSeg(b2,a1,a2);
+  return Math.min(d1,d2,d3,d4);
+}
+function partsApart(list,minGap){
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+    if(segDist(list[i].a,list[i].b,list[j].a,list[j].b)<minGap)return false;
+  }
+  return true;
+}
 function evalParts(list) {
   const lv = app.currentLevel();
   app.state.parts = app.state.parts.filter((p) => p.fixed);
@@ -56,15 +69,22 @@ function evalParts(list) {
   if (app.state.mode !== 'run') return { score: -1, done: false, why: 'start-failed', cost };
   app.state.solutionPlay = true;
   const g = lv.goal;
-  let minD = 1e9;
+  let minD = 1e9, minY = 1e9, maxY = -1e9;
   for (let i = 0; i < 60 * 12; i++) {
     app.eval('stepSimulation(1/60)');       /* 只跑物理，不渲染，快几十倍 */
     const b = app.state.ball;
     minD = Math.min(minD, Math.hypot(b.x - g.x, b.y - g.y));
+    minY = Math.min(minY, b.y); maxY = Math.max(maxY, b.y);
     if (app.state.mode !== 'run') break;
   }
   const done = app.state.mode === 'done';
-  return { done, minD, cost, t: app.state.elapsed, score: done ? 1e6 - cost : -minD };
+  /* 参考答案要"好看"：小球别飞出画面，装置之间别叠在一起 */
+  const onScreen = minY > -8 && maxY < 608;
+  const apart = partsApart(list, 28);
+  const ok = done && onScreen && apart;
+  if (done && !onScreen) return { done: false, minD, cost, why: 'off-screen', score: -minD };
+  if (done && !apart) return { done: false, minD, cost, why: 'overlap', score: -minD };
+  return { done: ok, minD, cost, t: app.state.elapsed, score: ok ? 1e6 - cost : -minD };
 }
 
 function fmt(list) {

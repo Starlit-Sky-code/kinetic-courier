@@ -64,29 +64,29 @@ const BUILTIN_LEVELS=[
   {name:'第 2 关 · 断桥',badge:'力学',hint:'弹簧弹射 + 弹板反弹。',budget:130,refCost:118,defaultBall:{material:'plastic',size:'medium'},start:{x:70,y:410},goal:{x:870,y:420,r:28},terrain:[{a:{x:0,y:460},b:{x:220,y:460}},{a:{x:700,y:460},b:{x:960,y:460}}],
    solution:[{type:'spring',a:{x:40,y:430},b:{x:130,y:510},k:1100}]},
   {name:'第 3 关 · 磁力隧道',badge:'电磁',hint:'N 极球被磁铁吸引/排斥。',budget:220,refCost:180,defaultBall:{material:'north',size:'medium'},start:{x:60,y:460},goal:{x:900,y:460,r:28},terrain:[{a:{x:0,y:520},b:{x:960,y:520}}],
-   solution:[{type:'spring',a:{x:39,y:502},b:{x:253,y:560}},{type:'belt',a:{x:643,y:377},b:{x:920,y:438}}]},
+   solution:[{type:'spring',a:{x:39,y:502},b:{x:253,y:560}},{type:'booster',a:{x:96,y:154},b:{x:251,y:202}}]},
   {name:'第 4 关 · 电场跳跃',badge:'电磁',hint:'电场区默认「单点吸引」：以电场中心为引力源，越近拉力越大（520px 之外无效）。',budget:240,refCost:200,defaultBall:{material:'positive',size:'medium'},start:{x:60,y:520},goal:{x:900,y:280,r:28},terrain:[{a:{x:0,y:580},b:{x:960,y:580}}],
-   solution:[{type:'spring',a:{x:52,y:535},b:{x:139,y:560}},{type:'ramp',a:{x:481,y:139},b:{x:763,y:236}}]},
+   solution:[{type:'efield',efieldDir:'attract',a:{x:400,y:300},b:{x:500,y:300}},{type:'efield',efieldDir:'attract',a:{x:820,y:250},b:{x:880,y:250}}]},
   {name:'第 5 关 · 铁磁吸引',badge:'电磁',hint:'铁磁球被任何磁极吸引，力更强。',budget:260,refCost:210,defaultBall:{material:'ferro',size:'medium'},start:{x:60,y:400},goal:{x:900,y:400,r:28},terrain:[{a:{x:0,y:460},b:{x:200,y:460}},{a:{x:760,y:460},b:{x:960,y:460}}],
-   solution:[{type:'spring',a:{x:34,y:418},b:{x:169,y:420}},{type:'belt',a:{x:34,y:403},b:{x:192,y:425}}]},
+   solution:[{type:'spring',a:{x:35,y:425},b:{x:285,y:560}},{type:'ramp',a:{x:132,y:246},b:{x:296,y:190}}]},
 
   /* ---- 新关卡：引入旋转杆 / 尖刺 / 活塞 ---- */
   {name:'第 6 关 · 风车走廊',badge:'力学',hint:'两根旋转杆会把小球拨回去，等它们抬起来再过。',
    budget:200,refCost:150,defaultBall:{material:'plastic',size:'medium'},
    start:{x:60,y:300},goal:{x:880,y:470,r:28},
-   terrain:[{a:{x:0,y:520},b:{x:960,y:520}}],
+   terrain:[{a:{x:0,y:520},b:{x:960,y:520}},{a:{x:300,y:340},b:{x:940,y:340}}],
    props:[
      {type:'rotor',motion:'spin',spin:1.1,a:{x:400,y:540},b:{x:400,y:320}},
      {type:'rotor',motion:'spin',spin:-1.1,a:{x:660,y:540},b:{x:660,y:320}},
    ],
-   solution:[{type:'spring',a:{x:39,y:502},b:{x:253,y:560}}]},
+   solution:[{type:'booster',a:{x:76,y:456},b:{x:327,y:526}}]},
 
   {name:'第 7 关 · 尖刺深沟',badge:'力学',hint:'沟底全是尖刺，掉下去就重来。想办法从上面跨过去。',
    budget:230,refCost:175,defaultBall:{material:'plastic',size:'medium'},
    start:{x:70,y:280},goal:{x:880,y:412,r:28},
    terrain:[{a:{x:0,y:380},b:{x:230,y:380}},{a:{x:700,y:440},b:{x:960,y:440}},{a:{x:0,y:560},b:{x:960,y:560}}],
    props:[{type:'spike',a:{x:0,y:552},b:{x:960,y:552}}],
-   solution:[{type:'spring',a:{x:33,y:311},b:{x:328,y:400}}]},
+   solution:[{type:'booster',a:{x:91,y:306},b:{x:223,y:328}},{type:'belt',a:{x:459,y:464},b:{x:725,y:412}}]},
 
   {name:'第 8 关 · 活塞闸门',badge:'力学',hint:'走廊很矮，活塞落下来就过不去——要么掐时间，要么把它撞开。',
    budget:210,refCost:165,defaultBall:{material:'plastic',size:'medium'},
@@ -195,6 +195,7 @@ function loadSolution(){
     if(sp.speed!==undefined)p.speed=sp.speed;
     if(sp.boostPower!==undefined)p.boostPower=sp.boostPower;
     if(sp.fanPower!==undefined)p.fanPower=sp.fanPower;
+    if(sp.efieldDir){p.efieldDir=sp.efieldDir;p.efield=sp.efield||state.settings.efield;}
     if(sp.spin!==undefined)setPartMotion(p,'spin',{spin:sp.spin});
     if(sp.amp!==undefined)setPartMotion(p,'slide',{amp:sp.amp,freq:sp.freq||.6});
     state.parts.push(p);
@@ -1127,6 +1128,39 @@ function drawForceAnalysis(){
     drawArrow(cx+ux*(r0+.5),cy+uy*(r0+.5),cx+ux*(r0+vLen),cy+uy*(r0+vLen),C.fV,'v',sp);}
 }
 
+/* 小球飞出画面时，在边缘给出方向与距离提示 */
+function drawOffscreenHint(){
+  if(state.mode!=='run')return;
+  const b=state.ball;
+  if(b.x>-b.r&&b.x<W+b.r&&b.y>-b.r&&b.y<H+b.r)return;
+  const px=clamp(b.x,22,W-22),py=clamp(b.y,22,H-22);
+  const dx=b.x-px,dy=b.y-py,dl=Math.hypot(dx,dy)||1,ux=dx/dl,uy=dy/dl;
+  const dist=Math.round(dl);
+  ctx.save();
+  const g=ctx.createRadialGradient(px,py,0,px,py,34);
+  g.addColorStop(0,'rgba(224,90,90,.22)');g.addColorStop(1,'rgba(224,90,90,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,34,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(224,90,90,.9)';ctx.fillStyle='rgba(224,90,90,.9)';ctx.lineWidth=2.4;ctx.lineCap='round';
+  const sx=px+ux*10,sy=py+uy*10,ex=px+ux*26,ey=py+uy*26;
+  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
+  const nx=-uy,ny=ux;
+  ctx.beginPath();ctx.moveTo(ex+ux*5,ey+uy*5);
+  ctx.lineTo(ex-ux*3+nx*5,ey-uy*3+ny*5);
+  ctx.lineTo(ex-ux*3-nx*5,ey-uy*3-ny*5);
+  ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.arc(px,py,4.5,0,Math.PI*2);ctx.fillStyle='#e05050';ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=1.6;ctx.stroke();
+  ctx.restore();
+  const txt='球在画面外 '+dist+'px';
+  ctx.save();ctx.font='bold 10px '+bodyFont();
+  const tw=ctx.measureText(txt).width+12;
+  const tx=clamp(px+ux*34-tw/2,6,W-tw-6),ty=clamp(py+uy*34-8,6,H-22);
+  ctx.fillStyle='rgba(232,236,243,.95)';roundRectPath(tx,ty,tw,16,5);ctx.fill();
+  ctx.fillStyle='#c04848';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(txt,tx+tw/2,ty+8);
+  ctx.restore();
+}
+
 /* ============ 小球 ============ */
 function drawBall(){
   const ball=state.ball,mat=BALL_MATERIALS[ball.material];if(!mat)return;
@@ -1185,7 +1219,7 @@ function drawEditOverlay(){
 function render(){
   resetLabelBoxes();drawGrid();drawTerrain();drawStart();drawGoal();
   for(const p of state.parts)drawPart(p,p===state.selected);
-  drawDrawingPreview();drawBall();drawMagnetForceLines();drawElectricPushArrow();drawForceAnalysis();drawEditOverlay();
+  drawDrawingPreview();drawBall();drawMagnetForceLines();drawElectricPushArrow();drawForceAnalysis();drawOffscreenHint();drawEditOverlay();
 }
 /* 固定时间步推进：把帧时间累加到 acc，按 DT 逐步模拟。
    - 每帧只构建一次线段表，供本帧所有子步共用

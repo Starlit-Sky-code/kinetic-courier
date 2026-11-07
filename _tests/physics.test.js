@@ -315,9 +315,9 @@ test('第 2 关：弹簧弹射跨越断桥', () => {
 });
 
 test('第 6 关：旋转杆走廊可通关', () => {
-  const r = playLevel(5, [['spring', { x: 39, y: 502 }, { x: 253, y: 560 }]], 8);
+  const r = playLevel(5, [['booster', { x: 76, y: 456 }, { x: 327, y: 526 }]], 8);
   ok(r.done, `未送达，最近 ${r.minD.toFixed(0)}px`);
-  return `${r.t.toFixed(2)}s 送达（造价 67 / 预算 200）`;
+  return `${r.t.toFixed(2)}s 送达（造价 78 / 预算 200）`;
 });
 test('第 7 关：跨过尖刺深沟', () => {
   const r = playLevel(6, [['spring', { x: 33, y: 311 }, { x: 328, y: 400 }]], 8);
