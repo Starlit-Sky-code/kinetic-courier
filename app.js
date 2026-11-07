@@ -2,7 +2,9 @@
 /* ============ 常量 ============ */
 const W=960,H=600,G=1500,DT=1/240,MAX_LEN=340,MIN_LEN=45,FAN_RANGE=90;
 const MAG_RANGE=480,MAG_C=5000,MAG_K_BASE=20000000,MAG_F_MAX_MULT=2.0;
-const EFIELD_HALF=80;                
+const EFIELD_HALF=80;
+const EFIELD_RANGE=520, EFIELD_K=90000, EFIELD_C=24000;   /* 单点吸引：F=q·E·K/(d²+C)，作用半径 520 */
+
 const EFIELD_BUFFER=15;              
 const EFIELD_MIN_LEN=80;             
 const GRAV_C=2000;
@@ -57,11 +59,16 @@ const SPECIAL_PARTS=['gravity','portal','booster'];
 
 /* ============ 关卡 ============ */
 const BUILTIN_LEVELS=[
-  {name:'第 1 关 · 跨越',badge:'力学',hint:'拖拽画出斜面，让小球滑到终点。',budget:150,refCost:112,defaultBall:{material:'plastic',size:'medium'},start:{x:70,y:250},goal:{x:860,y:480,r:28},terrain:[{a:{x:0,y:300},b:{x:250,y:300}},{a:{x:620,y:520},b:{x:960,y:520}}]},
-  {name:'第 2 关 · 断桥',badge:'力学',hint:'弹簧弹射 + 弹板反弹。',budget:130,refCost:118,defaultBall:{material:'plastic',size:'medium'},start:{x:70,y:410},goal:{x:870,y:420,r:28},terrain:[{a:{x:0,y:460},b:{x:220,y:460}},{a:{x:700,y:460},b:{x:960,y:460}}]},
-  {name:'第 3 关 · 磁力隧道',badge:'电磁',hint:'N 极球被磁铁吸引/排斥。',budget:220,refCost:180,defaultBall:{material:'north',size:'medium'},start:{x:60,y:460},goal:{x:900,y:460,r:28},terrain:[{a:{x:0,y:520},b:{x:960,y:520}}]},
-  {name:'第 4 关 · 电场跳跃',badge:'电磁',hint:'默认电场区为“吸引”模式，全地图生效，隔着很远也能把球拉过去。',budget:240,refCost:200,defaultBall:{material:'positive',size:'medium'},start:{x:60,y:520},goal:{x:900,y:280,r:28},terrain:[{a:{x:0,y:580},b:{x:960,y:580}}]},
-  {name:'第 5 关 · 铁磁吸引',badge:'电磁',hint:'铁磁球被任何磁极吸引，力更强。',budget:260,refCost:210,defaultBall:{material:'ferro',size:'medium'},start:{x:60,y:400},goal:{x:900,y:400,r:28},terrain:[{a:{x:0,y:460},b:{x:200,y:460}},{a:{x:760,y:460},b:{x:960,y:460}}]},
+  {name:'第 1 关 · 跨越',badge:'力学',hint:'拖拽画出斜面，让小球滑到终点。',budget:175,refCost:112,defaultBall:{material:'plastic',size:'medium'},start:{x:70,y:250},goal:{x:860,y:480,r:28},terrain:[{a:{x:0,y:300},b:{x:250,y:300}},{a:{x:620,y:520},b:{x:960,y:520}}],
+   solution:[{type:'ramp',a:{x:55,y:252},b:{x:250,y:299}},{type:'ramp',a:{x:250,y:299},b:{x:620,y:520}}]},
+  {name:'第 2 关 · 断桥',badge:'力学',hint:'弹簧弹射 + 弹板反弹。',budget:130,refCost:118,defaultBall:{material:'plastic',size:'medium'},start:{x:70,y:410},goal:{x:870,y:420,r:28},terrain:[{a:{x:0,y:460},b:{x:220,y:460}},{a:{x:700,y:460},b:{x:960,y:460}}],
+   solution:[{type:'spring',a:{x:40,y:430},b:{x:130,y:510},k:1100}]},
+  {name:'第 3 关 · 磁力隧道',badge:'电磁',hint:'N 极球被磁铁吸引/排斥。',budget:220,refCost:180,defaultBall:{material:'north',size:'medium'},start:{x:60,y:460},goal:{x:900,y:460,r:28},terrain:[{a:{x:0,y:520},b:{x:960,y:520}}],
+   solution:[{type:'spring',a:{x:39,y:502},b:{x:253,y:560}},{type:'belt',a:{x:643,y:377},b:{x:920,y:438}}]},
+  {name:'第 4 关 · 电场跳跃',badge:'电磁',hint:'电场区默认「单点吸引」：以电场中心为引力源，越近拉力越大（520px 之外无效）。',budget:240,refCost:200,defaultBall:{material:'positive',size:'medium'},start:{x:60,y:520},goal:{x:900,y:280,r:28},terrain:[{a:{x:0,y:580},b:{x:960,y:580}}],
+   solution:[{type:'spring',a:{x:52,y:535},b:{x:139,y:560}},{type:'ramp',a:{x:481,y:139},b:{x:763,y:236}}]},
+  {name:'第 5 关 · 铁磁吸引',badge:'电磁',hint:'铁磁球被任何磁极吸引，力更强。',budget:260,refCost:210,defaultBall:{material:'ferro',size:'medium'},start:{x:60,y:400},goal:{x:900,y:400,r:28},terrain:[{a:{x:0,y:460},b:{x:200,y:460}},{a:{x:760,y:460},b:{x:960,y:460}}],
+   solution:[{type:'spring',a:{x:34,y:418},b:{x:169,y:420}},{type:'belt',a:{x:34,y:403},b:{x:192,y:425}}]},
 
   /* ---- 新关卡：引入旋转杆 / 尖刺 / 活塞 ---- */
   {name:'第 6 关 · 风车走廊',badge:'力学',hint:'两根旋转杆会把小球拨回去，等它们抬起来再过。',
@@ -71,13 +78,15 @@ const BUILTIN_LEVELS=[
    props:[
      {type:'rotor',motion:'spin',spin:1.1,a:{x:400,y:540},b:{x:400,y:320}},
      {type:'rotor',motion:'spin',spin:-1.1,a:{x:660,y:540},b:{x:660,y:320}},
-   ]},
+   ],
+   solution:[{type:'spring',a:{x:39,y:502},b:{x:253,y:560}}]},
 
   {name:'第 7 关 · 尖刺深沟',badge:'力学',hint:'沟底全是尖刺，掉下去就重来。想办法从上面跨过去。',
    budget:230,refCost:175,defaultBall:{material:'plastic',size:'medium'},
    start:{x:70,y:280},goal:{x:880,y:412,r:28},
    terrain:[{a:{x:0,y:380},b:{x:230,y:380}},{a:{x:700,y:440},b:{x:960,y:440}},{a:{x:0,y:560},b:{x:960,y:560}}],
-   props:[{type:'spike',a:{x:0,y:552},b:{x:960,y:552}}]},
+   props:[{type:'spike',a:{x:0,y:552},b:{x:960,y:552}}],
+   solution:[{type:'spring',a:{x:33,y:311},b:{x:328,y:400}}]},
 
   {name:'第 8 关 · 活塞闸门',badge:'力学',hint:'走廊很矮，活塞落下来就过不去——要么掐时间，要么把它撞开。',
    budget:210,refCost:165,defaultBall:{material:'plastic',size:'medium'},
@@ -86,7 +95,8 @@ const BUILTIN_LEVELS=[
    props:[
      {type:'piston',motion:'slide',amp:50,freq:.6,a:{x:380,y:470},b:{x:520,y:470}},
      {type:'piston',motion:'slide',amp:50,freq:.6,a:{x:660,y:470},b:{x:800,y:470}},
-   ]},
+   ],
+   solution:[{type:'booster',a:{x:76,y:456},b:{x:327,y:526}},{type:'spring',a:{x:550,y:459},b:{x:840,y:434}}]},
 
   {name:'第 9 关 · 铁磁迷宫',badge:'电磁',hint:'铁磁球会被磁铁拖着走，注意别被拽进尖刺。',
    budget:200,refCost:150,defaultBall:{material:'ferro',size:'medium'},
@@ -96,12 +106,13 @@ const BUILTIN_LEVELS=[
      {type:'spike',a:{x:260,y:552},b:{x:640,y:552}},
      {type:'rotor',motion:'spin',spin:-1.5,a:{x:480,y:520},b:{x:480,y:300}},
      {type:'magnet',magK:2.4e7,a:{x:700,y:220},b:{x:790,y:220}},
-   ]},
+   ],
+   solution:[{type:'spring',a:{x:39,y:502},b:{x:253,y:560}}]},
 ];
 
 /* ============ 状态 ============ */
 const state={li:3,mode:'edit',running:false,devMode:false,parts:[],undoStack:[],redoStack:[],selected:null,dragHandle:null,dragPart:null,drawing:null,pendingTerrain:null,editMode:'place',tool:'ramp',elapsed:0,acc:0,lastT:0,
-  stillT:0,stillPaused:false,chartKey:null,hist:null,menuOpen:false,
+  stillT:0,stillPaused:false,chartKey:null,hist:null,menuOpen:false,solutionPlay:false,
   settings:{springK:1300,beltSpeed:400,fanPower:2500,magK:MAG_K_BASE,efield:4000,gravK:8000,boostPower:1500,timeScale:1,showForces:true,showTrail:true,showField:true,showRef:true,autoPause:true},
   customLevels:[],allLevels:[],bestMap:{},ball:{material:'positive',size:'medium',r:14,mass:1,charge:1,mag:0,bounce:.3,x:0,y:0,vx:0,vy:0,trail:[],contacts:[],emForces:[],portalCD:0}};
 
@@ -148,7 +159,7 @@ function loadLevel(i){
   state.parts=(lvPre.props||[]).map(p=>Object.assign({},p,{a:{...p.a},b:{...p.b},fixed:true,cost:0,cd:0}));
   state.parts.forEach(p=>{if(p.motion)partSyncOrigin(p);});
   state.selected=null;state.drawing=null;state.dragHandle=null;state.dragPart=null;
-  state.undoStack=[];state.redoStack=[];state.mode='edit';state.running=false;state.elapsed=0;state.acc=0;
+  state.undoStack=[];state.redoStack=[];state.mode='edit';state.running=false;state.elapsed=0;state.acc=0;state.solutionPlay=false;
   const lv=currentLevel();if(lv.defaultBall){state.ball.material=lv.defaultBall.material||'plastic';state.ball.size=lv.defaultBall.size||'medium';}
   updateBallPhysics();resetBall();hideModal();refreshBallTab();refreshEMStatus();refreshProps();refreshLevelList();syncUI();updateUndoRedo();
 }
@@ -156,18 +167,43 @@ function newHist(){return{t:[],x:[],y:[],v:[],ek:[],n:[],fe:[],fm:[],fg:[],f:[]}
 function resetBall(){const lv=currentLevel();state.ball.x=lv.start.x;state.ball.y=lv.start.y;state.ball.vx=0;state.ball.vy=0;state.ball.trail=[];state.ball.contacts=[];state.ball.emForces=[];state.ball.portalCD=0;
   state.ball.stabbed=false;
   state.stillT=0;state.stillPaused=false;state.hist=newHist();resetMovingParts();}
-function startRun(){if(!state.devMode&&totalCost()>currentLevel().budget)return;resetBall();state.elapsed=0;state.acc=0;state.mode='run';state.running=true;state.stillT=0;state.stillPaused=false;syncUI();}
+function startRun(){if(!state.devMode&&totalCost()>currentLevel().budget)return;resetBall();state.elapsed=0;state.acc=0;state.mode='run';state.running=true;state.stillT=0;state.stillPaused=false;state.solutionPlay=false;syncUI();}
 function stopRun(){state.mode='edit';state.running=false;state.stillPaused=false;resetBall();syncUI();}
 function finish(){
   state.running=false;state.mode='done';const cost=totalCost();const lv=currentLevel();const key='lv'+state.li;const prev=state.bestMap[key];
-  const isNew=!prev||cost<prev.cost||(cost===prev.cost&&state.elapsed<prev.time);
+  const isNew=!state.solutionPlay&&(!prev||cost<prev.cost||(cost===prev.cost&&state.elapsed<prev.time));
   if(isNew)state.bestMap[key]={cost,time:+state.elapsed.toFixed(2)};
   localStorage.setItem('lxkd_best_v20',JSON.stringify(state.bestMap));
   let stars=1;if(cost<=lv.refCost*1.15)stars=2;if(cost<=lv.refCost*.9)stars=3;
-  showModal(stars,cost,state.elapsed,state.bestMap[key]);syncUI();
+  showModal(stars,cost,state.elapsed,state.bestMap[key]||null);syncUI();
 }
 function partCost(type,len){const def=COMPONENTS[type];if(!def)return 10;return Math.max(6,Math.round(len/def.costDiv)+def.baseCost);}
 function totalCost(){return state.parts.reduce((s,p)=>s+(p.fixed?0:p.cost),0);}
+
+/* 载入本关参考答案（成绩不计入最佳） */
+function loadSolution(){
+  const lv=currentLevel();
+  const sol=lv&&lv.solution;
+  if(!sol||!sol.length){toast('这一关还没有参考答案');return;}
+  if(state.mode!=='edit')stopRun();
+  pushUndo();
+  state.parts=state.parts.filter(p=>p.fixed);
+  for(const sp of sol){
+    const len=dist(sp.a.x,sp.a.y,sp.b.x,sp.b.y);
+    const p={type:sp.type,a:{x:sp.a.x,y:sp.a.y},b:{x:sp.b.x,y:sp.b.y},cost:partCost(sp.type,len),cd:0};
+    if(sp.k!==undefined)p.k=sp.k;
+    if(sp.speed!==undefined)p.speed=sp.speed;
+    if(sp.boostPower!==undefined)p.boostPower=sp.boostPower;
+    if(sp.fanPower!==undefined)p.fanPower=sp.fanPower;
+    if(sp.spin!==undefined)setPartMotion(p,'spin',{spin:sp.spin});
+    if(sp.amp!==undefined)setPartMotion(p,'slide',{amp:sp.amp,freq:sp.freq||.6});
+    state.parts.push(p);
+  }
+  state.selected=null;refreshProps();syncUI();
+  startRun();
+  state.solutionPlay=true;
+  toast('已载入参考答案 · 本次成绩不计入最佳',3200);
+}
 
 /* ============ 撤销 ============ */
 function pushUndo(){state.undoStack.push(JSON.stringify(state.parts));if(state.undoStack.length>40)state.undoStack.shift();state.redoStack=[];updateUndoRedo();}
@@ -298,14 +334,16 @@ function applyEFieldForce(ball,p,dt){
   const E=p.efield||state.settings.efield;
   const F=ball.charge*E;
   if(mode==='attract'){
+    /* 单点吸引：以电场中心这一个点为引力源 */
     const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
-    const adx=cx-ball.x,ady=cy-ball.y,adl=Math.hypot(adx,ady)||1;
-    const fx=adx/adl,fy=ady/adl;
-    /* 距离越近力越小（避免在中心疯狂震荡） */
-    const falloff=Math.min(1,adl/150)*(2000/(adl+500));
-    const F_actual=F*falloff;
+    const adx=cx-ball.x,ady=cy-ball.y,d2=adx*adx+ady*ady;
+    if(d2>EFIELD_RANGE*EFIELD_RANGE||d2<16)return false;
+    const d=Math.sqrt(d2),fx=adx/d,fy=ady/d;
+    const F_MAX=G*ball.mass*4;
+    let F_actual=ball.charge*E*EFIELD_K/(d2+EFIELD_C);   /* 带符号：负电荷被推开 */
+    if(Math.abs(F_actual)>F_MAX)F_actual=Math.sign(F_actual)*F_MAX;
     ball.vx+=fx*(F_actual/ball.mass)*dt;ball.vy+=fy*(F_actual/ball.mass)*dt;
-    ball.emForces.push({x:ball.x,y:ball.y,fx:fx*F_actual,fy:fy*F_actual,magnitude:Math.abs(F_actual),accel:Math.abs(F_actual/ball.mass),type:'efield',label:'F电',charge:ball.charge,dirMode:mode});
+    ball.emForces.push({x:cx,y:cy,fx:fx*F_actual,fy:fy*F_actual,magnitude:Math.abs(F_actual),accel:Math.abs(F_actual/ball.mass),type:'efield',label:'F电',charge:ball.charge,dirMode:mode,dist:d});
     return true;
   }
   const ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
@@ -572,23 +610,45 @@ function drawElectricFieldLines(p){
   const H=EFIELD_HALF;
   
   if(mode==='attract'){
+    /* 单点吸引：核心光晕 + 同心环 + 向内箭头 */
     const cx=(p.a.x+p.b.x)/2,cy=(p.a.y+p.b.y)/2;
-    const R=800; 
-    ctx.save();
+    const t=performance.now()/1000;
     const ballInside=state.ball.inEField&&state.mode==='run';
-    ctx.fillStyle=ballInside?'rgba(58,128,160,.1)':'rgba(58,128,160,.04)';
-    ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='rgba(58,128,160,.4)';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);
+    const pulse=1+Math.sin(t*2)*.05;
+    const g=ctx.createRadialGradient(cx,cy,2,cx,cy,90);
+    g.addColorStop(0,ballInside?'rgba(58,128,160,.30)':'rgba(58,128,160,.18)');
+    g.addColorStop(.55,'rgba(58,128,160,.07)');
+    g.addColorStop(1,'rgba(58,128,160,0)');
+    ctx.save();ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,90,0,Math.PI*2);ctx.fill();ctx.restore();
+    ctx.save();
+    ctx.strokeStyle='rgba(58,128,160,.45)';ctx.lineWidth=1.4;
+    for(let i=0;i<3;i++){
+      const r=(26+i*22)*pulse;
+      ctx.setLineDash([6,6]);ctx.lineDashOffset=-(t*16+i*6);
+      ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    /* 向内的箭头 */
     for(let i=0;i<8;i++){
-      const ang=i/8*Math.PI*2;
-      const sx=cx+Math.cos(ang)*R,sy=cy+Math.sin(ang)*R;
-      const ex=cx+Math.cos(ang)*(R-40),ey=cy+Math.sin(ang)*(R-40);
+      const ang=i/8*Math.PI*2,r0=86,r1=68;
+      const sx=cx+Math.cos(ang)*r0,sy=cy+Math.sin(ang)*r0;
+      const ex=cx+Math.cos(ang)*r1,ey=cy+Math.sin(ang)*r1;
+      ctx.strokeStyle='rgba(58,128,160,.5)';ctx.lineWidth=1.6;
       ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
       ctx.fillStyle='rgba(58,128,160,.6)';
-      ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex+Math.cos(ang+2.5)*6,ey+Math.sin(ang+2.5)*6);ctx.lineTo(ex+Math.cos(ang-2.5)*6,ey+Math.sin(ang-2.5)*6);ctx.closePath();ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(ex+Math.cos(ang)*4,ey+Math.sin(ang)*4);
+      ctx.lineTo(ex+Math.cos(ang+2.4)*7,ey+Math.sin(ang+2.4)*7);
+      ctx.lineTo(ex+Math.cos(ang-2.4)*7,ey+Math.sin(ang-2.4)*7);
+      ctx.closePath();ctx.fill();
     }
+    /* 核心 */
+    ctx.beginPath();ctx.arc(cx,cy,9,0,Math.PI*2);
+    ctx.fillStyle='#3a80a0';ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=2;ctx.stroke();
+    ctx.beginPath();ctx.arc(cx,cy,3.2,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,.95)';ctx.fill();
     ctx.restore();
-    drawLabel(cx,cy-R-16,'电场吸引 E='+(p.efield||state.settings.efield),C.fE);
+    drawLabel(cx,cy-96,'电场点 E='+(p.efield||state.settings.efield),C.fE);
     return;
   }
   
@@ -743,8 +803,11 @@ function drawEField(p,isSel){
     }
   }
   const mx=(p.a.x+p.b.x)/2,my=(p.a.y+p.b.y)/2;
-  const modeTxt={push:'推力',pull:'拉力',perp:'垂直',attract:'吸引'}[p.efieldDir||'attract'];
-  drawLabel(mx,my-30-EFIELD_HALF,'E='+(p.efield||state.settings.efield)+' '+modeTxt,C.fE);
+  const mode=p.efieldDir||'attract';
+  if(mode!=='attract'){   /* 吸引模式的标签由场可视化统一画在力心上方 */
+    const modeTxt={push:'推力',pull:'拉力',perp:'垂直'}[mode];
+    drawLabel(mx,my-30-EFIELD_HALF,'E='+(p.efield||state.settings.efield)+' '+modeTxt,C.fE);
+  }
   if(isSel)drawHandles(p);
 }
 function drawCoil(p,isSel){
@@ -1376,14 +1439,25 @@ function refreshProps(){
   }else if(p.type==='efield'){
     const E=p.efield||state.settings.efield,q=state.ball.charge,F=q*E,a=F/state.ball.mass;
     const mode=p.efieldDir||'attract';
-    const modeNames={push:'推力 →',pull:'拉力 ←',perp:'垂直 ↕',attract:'吸引 ⊙'};
-    const modeHtml=['attract','push','pull','perp'].map(m=>`<button class="sm full dir-btn ${mode===m?'on':''}" data-dir="${m}" style="margin-top:4px">${modeNames[m]}</button>`).join('');
     const tooShort = len<EFIELD_MIN_LEN;
-    const dirStr = q===0 ? '<span style="color:red">✗ 无电荷</span>' : (q>0?'沿场方向':'逆场方向');
+    const dirStr = q===0 ? '<span style="color:red">✗ 无电荷</span>' : (q>0?'朝向力心':'背离力心');
+    const MODES=[
+      ['attract','吸引','单点引力源'],
+      ['push','推力','沿场推出去'],
+      ['pull','拉力','逆场拉回来'],
+      ['perp','垂直','侧向偏转'],
+    ];
+    const MODE_TIP={
+      attract:'以电场中心为唯一引力源，距离越近拉力越大（520px 之外无效）。正电荷被吸向中心，负电荷被推开。',
+      push:'在矩形范围内把电荷沿电场方向推出，适合做“电风扇”。',
+      pull:'在矩形范围内把电荷逆着电场方向拉回，适合做“电吸盘”。',
+      perp:'在矩形范围内把电荷推离中轴线，用来把球偏到另一条轨道。',
+    };
     html+=`<div class="formula-box"><div class="eq">F = q·E</div><div class="ex">q=${q>=0?'+':''}${q} · E=${E} · m=${state.ball.mass.toFixed(1)}<br>→ |F|=${Math.abs(F)} · |a|=${Math.abs(a).toFixed(0)} · ${dirStr}</div></div>`;
     if(tooShort)html+=`<div class="pinfo" style="background:rgba(200,80,80,.15);border-left:3px solid var(--red-deep)"><span class="warn">⚠ 长度 ${len.toFixed(0)}px < ${EFIELD_MIN_LEN}px，无法生效！</span></div>`;
     html+=`<div class="field"><label>电场 E</label><input type="range" id="p_e" min="1000" max="8000" step="100" value="${E}"><span class="pval" id="p_e_v">${E}</span></div>`;
-    html+=`<div class="btn-row" style="margin-top:6px;flex-direction:column;gap:4px">${modeHtml}</div>`;
+    html+=`<div class="seg-grid">`+MODES.map(([m,name,hint])=>`<button class="seg ${mode===m?'on':''}" data-dir="${m}"><b>${name}</b><i>${hint}</i></button>`).join('')+`</div>`;
+    html+=`<div class="seg-tip">${MODE_TIP[mode]||''}</div>`;
   }else if(p.type==='ramp'){
     const ang=rampAngle(p),rad=ang*Math.PI/180,sin=Math.sin(rad),cos=Math.cos(rad),m=state.ball.mass;
     html+=`<div class="formula-box"><div class="eq">mg·sinθ vs μ·mg·cosθ</div><div class="ex">θ=${ang.toFixed(1)}° · 下滑 ${(G*m*sin).toFixed(0)} · 摩擦 ${(def.mu*G*m*cos).toFixed(0)}</div></div>`;
@@ -1439,6 +1513,8 @@ $('propClose').addEventListener('click',()=>{state.selected=null;refreshProps();
 
 $('btnRun').addEventListener('click',()=>{if(state.mode==='edit')startRun();else if(state.mode==='run'){state.running=!state.running;if(state.running){state.stillT=0;state.stillPaused=false;}syncUI();}});
 $('btnStep').addEventListener('click',stepOnce);
+$('btnSolution').addEventListener('click',loadSolution);
+$('srSolution').addEventListener('click',loadSolution);
 $('btnReset').addEventListener('click',stopRun);
 $('btnPrev').addEventListener('click',()=>loadLevel(state.li-1));
 $('btnNext').addEventListener('click',()=>loadLevel(state.li+1));
@@ -1572,6 +1648,97 @@ $('ed_delete').addEventListener('click',()=>{
 });
 $('ed_cancel').addEventListener('click',()=>{$('editorPanel').style.display='none';$('btnToggleEditor').textContent='打开关卡编辑器';state.editMode='place';});
 
+/* ============ 左侧状态栏 ============ */
+let _srBallKey='',_srRows=null;
+function drawRailBall(){
+  const cv=$('srBallCv');if(!cv)return;
+  const mat=BALL_MATERIALS[state.ball.material];if(!mat)return;
+  const c=cv.getContext('2d'),W=cv.width,H=cv.height;
+  c.clearRect(0,0,W,H);
+  const cx=W/2,cy=H/2,r=Math.min(W,H)*.33;
+  c.save();c.globalAlpha=.16;c.fillStyle='#40506a';
+  c.beginPath();c.ellipse(cx,cy+r+11,r*.82,7,0,0,Math.PI*2);c.fill();c.restore();
+  if(mat.charge!==0){
+    const col=mat.charge>0?'224,80,80':'80,128,224';
+    c.save();c.strokeStyle='rgba('+col+',.55)';c.lineWidth=2;c.lineCap='round';
+    for(let i=0;i<8;i++){
+      const a=i/8*Math.PI*2+Math.PI/8;
+      c.beginPath();c.moveTo(cx+Math.cos(a)*(r+7),cy+Math.sin(a)*(r+7));
+      c.lineTo(cx+Math.cos(a)*(r+15),cy+Math.sin(a)*(r+15));c.stroke();
+    }
+    c.restore();
+  }
+  const g=c.createRadialGradient(cx-r*.35,cy-r*.35,2,cx,cy,r);
+  g.addColorStop(0,mat.colorHi);g.addColorStop(1,mat.color);
+  c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.fillStyle=g;c.fill();
+  c.beginPath();c.arc(cx-r*.3,cy-r*.32,r*.3,0,Math.PI*2);c.fillStyle='rgba(255,255,255,.42)';c.fill();
+  const sym=mat.charge===1?'+':mat.charge===-1?'−':mat.mag===1?'N':mat.mag===-1?'S':mat.mag===2?'铁':'';
+  if(sym){
+    c.fillStyle='rgba(255,255,255,.95)';c.font='800 '+Math.round(r*.95)+'px '+bodyFont();
+    c.textAlign='center';c.textBaseline='middle';c.fillText(sym,cx,cy+1);
+  }
+}
+function buildSrForces(){
+  const box=$('srForces');if(!box)return;
+  const defs=[['mg',C.fG],['N',C.fN],['f',C.fF],['F电',C.fE],['F磁',C.fM],['F引',C.fGr]];
+  box.innerHTML=defs.map((d,i)=>`<div class="sr-force"><span>${d[0]}</span><span class="sbar"><i id="srBar${i}" style="background:${d[1]}"></i></span><b id="srVal${i}">0</b></div>`).join('');
+  _srRows=defs.map((d,i)=>({bar:$('srBar'+i),val:$('srVal'+i)}));
+}
+function refreshStatusRail(){
+  if(!$('statusRail'))return;
+  const ball=state.ball,mat=BALL_MATERIALS[ball.material],sz=BALL_SIZES[ball.size];
+  if(!mat||!sz)return;
+  const key=ball.material+'|'+ball.size;
+  if(key!==_srBallKey){
+    _srBallKey=key;drawRailBall();
+    $('srName').textContent=mat.name;
+    $('srSub').textContent=`${sz.name} · r=${ball.r} · ${ball.mass.toFixed(1)}kg`;
+    const q=ball.charge>0?'q=+1':ball.charge<0?'q=−1':'q=0';
+    const mag=ball.mag===1?'磁性 N':ball.mag===-1?'磁性 S':ball.mag===2?'铁磁':'无磁性';
+    $('srChips').innerHTML=[q,mag,'弹性 '+ball.bounce.toFixed(2)].map(t=>`<span class="sr-chip">${t}</span>`).join('');
+  }
+  $('srState').textContent=state.mode==='edit'?'编辑中':state.mode==='done'?'已完成':(state.running?'运行中':(state.stillPaused?'静止暂停':'已暂停'));
+
+  let contact='—';
+  if(state.mode==='run'){
+    if(ball.contacts.length){contact=[...new Set(ball.contacts.map(c=>c.label))].join('/');}
+    else contact='悬空';
+  }
+  $('srContact').textContent=contact;
+
+  let env=[];
+  if(state.mode==='run'){
+    if(ball.inEField)env.push('电场');
+    if(ball.emForces.some(e=>e.type==='mag'))env.push('磁场');
+    if(ball.emForces.some(e=>e.type==='gravity'))env.push('引力');
+    if(ball.emForces.some(e=>e.type==='fan'))env.push('风');
+    if(ball.emForces.some(e=>e.type==='booster'))env.push('加速');
+  }
+  $('srEnv').textContent=env.length?env.join(' · '):'—';
+  $('srLevel').textContent=(state.li+1)+'/'+state.allLevels.length;
+  $('srBudget').textContent=state.devMode?totalCost()+'/∞':totalCost()+'/'+currentLevel().budget;
+  $('srTime').textContent=state.elapsed>0?state.elapsed.toFixed(2)+'s':'—';
+  const best=state.bestMap['lv'+state.li];
+  $('srBest').textContent=best?`${best.cost}(${best.time}s)`:'—';
+
+  if(!_srRows)buildSrForces();
+  let N=0,f=0,fe=0,fm=0,fg=0;
+  for(const c of ball.contacts){N+=c.N;f+=c.fric;}
+  for(const e of ball.emForces){
+    if(e.type==='efield')fe+=Math.hypot(e.fx,e.fy);
+    else if(e.type==='mag')fm+=Math.hypot(e.fx,e.fy);
+    else if(e.type==='gravity')fg+=Math.hypot(e.fx,e.fy);
+  }
+  const mg=G*ball.mass;
+  const vals=[mg,N,f,fe,fm,fg];
+  const mx=Math.max(1,...vals);
+  for(let i=0;i<_srRows.length;i++){
+    const r=_srRows[i];
+    r.bar.style.width=Math.min(100,vals[i]/mx*100)+'%';
+    r.val.textContent=vals[i]>=1000?Math.round(vals[i]/100)/10+'k':Math.round(vals[i]);
+  }
+}
+
 /* ============ 数据看板 + 实时曲线 ============ */
 function updateDetailPanel(){
   if(state.mode!=='run'){
@@ -1579,6 +1746,7 @@ function updateDetailPanel(){
     $('d_n').textContent='—';$('d_fe').textContent='—';$('d_fm').textContent='—';
     $('d_fg').textContent='—';$('d_f').textContent='—';
     if(state.chartKey)drawChart();
+    refreshStatusRail();
     return;
   }
   const ball=state.ball,v=Math.hypot(ball.vx,ball.vy),Ek=.5*ball.mass*v*v;
@@ -1600,6 +1768,7 @@ function updateDetailPanel(){
   $('d_fg').textContent=fgM.toFixed(0);
   pushSample(ball,v,Ek,nS,fS,feM,fmM,fgM);
   if(state.chartKey)drawChart();
+  refreshStatusRail();
 }
 
 /* 采样：同一时刻只记一个点（暂停时不会灌进重复数据） */
@@ -1741,10 +1910,12 @@ function updateStatusText(){
   $('tmTxt').textContent=state.elapsed.toFixed(2)+'s';
 }
 function showModal(stars,cost,time,best){
-  $('mTitle').textContent=stars===3?'完美送达！':stars===2?'顺利送达！':'送达成功';
+  const sol=state.solutionPlay;
+  $('mTitle').textContent=sol?'参考答案送达':(stars===3?'完美送达！':stars===2?'顺利送达！':'送达成功');
   $('mStars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
   $('mCost').textContent=cost;$('mTime').textContent=time.toFixed(2)+'s';
-  $('mBest').textContent=`${best.cost}（${best.time}s）`;$('modal').classList.add('show');
+  $('mBest').textContent=sol?'不计入最佳':(best?`${best.cost}（${best.time}s）`:'—');
+  $('modal').classList.add('show');
 }
 function hideModal(){$('modal').classList.remove('show');}
 

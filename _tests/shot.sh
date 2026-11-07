@@ -55,6 +55,12 @@ inject = """
       lv.goal={x:600,y:480,r:28};   // 跑完再挪到小球旁边，复现"终点圈压小球"
       state.mode='run';state.running=false;syncUI();render();
     }
+    if(scene==='efield'){
+      state.parts=[];
+      state.parts.push({type:'efield',a:{x:420,y:300},b:{x:620,y:300},cost:40,cd:0,efield:4000,efieldDir:'attract'});
+      state.parts.push({type:'efield',a:{x:300,y:470},b:{x:420,y:470},cost:40,cd:0,efield:4000,efieldDir:'push'});
+      state.selected=state.parts[0];refreshProps();syncUI();render();
+    }
     if(scene==='looks2'){
       state.parts=[];
       state.parts.push({type:'ramp',a:{x:300,y:180},b:{x:120,y:400},cost:60,cd:0});
@@ -104,6 +110,13 @@ inject = """
     if(q.get('level')){
       try{ state.devMode=true; loadLevel(+q.get('level')-1); state.selected=null; refreshProps(); syncUI(); render(); }catch(e){}
     }
+    if(q.get('answer')){
+      try{
+        loadSolution();
+        for(let i=0;i<72;i++) stepSimulation(1/60);
+        state.running=false; syncUI(); render();
+      }catch(e){}
+    }
     const ck=q.get('chart');
     if(ck){ try{ openChart(ck); }catch(e){ console.error(e); } }
     try{ fitCanvas(); }catch(e){}
@@ -120,5 +133,7 @@ inject = """
 html = html.replace('</body>', inject + '</body>')
 open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(html)
 PY
-timeout 90 firefox --headless --profile /tmp/ffprof --window-size="${SIZE/x/,}" --screenshot="$PWD/$OUT" "file://$DIR/index.html${QS}" >/dev/null 2>&1 || true
+PROF="$(mktemp -d /tmp/ffprof.XXXXXX)"
+timeout 90 firefox --headless --profile "$PROF" --window-size="${SIZE/x/,}" --screenshot="$PWD/$OUT" "file://$DIR/index.html${QS}" >/dev/null 2>&1 || true
+rm -rf "$PROF"
 echo "$OUT"

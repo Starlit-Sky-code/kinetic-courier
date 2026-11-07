@@ -108,6 +108,16 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .legend{display:flex;flex-wrap:wrap;gap:3px 11px;justify-content:center;font-size:10.5px;color:var(--text-mute);max-width:var(--stage-w);width:100%;padding:0 4px;line-height:1.6}
 .legend b{font-weight:600;white-space:nowrap}
 
+/* 电场模式选择（2×2 分段按钮） */
+.seg-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 6px}
+.seg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:46px;padding:5px 4px;border-radius:10px;background:var(--bg);box-shadow:var(--sh-rs);color:var(--text);font-family:var(--f-sans);cursor:pointer;transition:all var(--dur-f) var(--ease)}
+.seg b{font-size:12px;font-weight:700}
+.seg i{font-size:9.5px;font-style:normal;color:var(--text-mute)}
+.seg:hover:not(:disabled){box-shadow:var(--sh-rm)}
+.seg.on{box-shadow:var(--sh-is);color:var(--cyan-deep)}
+.seg.on i{color:var(--cyan-deep);opacity:.85}
+.seg-tip{margin-top:2px;padding:7px 9px;border-radius:10px;background:var(--bg);box-shadow:var(--sh-is);font-size:10.5px;line-height:1.6;color:var(--text-dim)}
+
 /* 信息块（当前小球 / 电场状态 / 标记点） */
 .pinfo{display:flex;flex-direction:column;gap:3px;padding:7px 9px;margin-bottom:8px;background:var(--bg);box-shadow:var(--sh-is);border-radius:var(--r-sm);font-size:11px;color:var(--text-dim)}
 .pinfo>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -115,6 +125,26 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .pinfo .v{color:var(--text);font-weight:600;font-family:var(--f-mono)}
 .pinfo .ok{color:var(--green-deep);font-weight:600}
 .pinfo .warn{color:var(--red-deep);font-weight:600}
+
+/* 左侧状态栏 */
+.status-rail{width:172px;flex-shrink:0;align-self:stretch;min-height:0;display:flex;flex-direction:column;gap:6px;padding:10px 10px 12px;background:var(--bg);box-shadow:var(--sh-rm);border-radius:var(--r-lg);font-size:11px;overflow:hidden}
+.sr-head{font-size:10px;font-weight:700;letter-spacing:.8px;color:var(--text-mute);text-transform:uppercase}
+.sr-avatar{display:grid;place-items:center;padding:2px 0 0}
+.sr-avatar canvas{width:74px;height:74px;display:block}
+.sr-name{font-size:13px;font-weight:800;text-align:center;line-height:1.2}
+.sr-sub{font-size:10px;color:var(--text-mute);text-align:center;margin-top:-2px}
+.sr-chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:2px 0 2px}
+.sr-chip{font-size:9px;font-family:var(--f-mono);padding:2px 5px;border-radius:5px;background:var(--bg);box-shadow:var(--sh-is);color:var(--text-dim);white-space:nowrap}
+.sr-sec{font-size:9.5px;font-weight:700;letter-spacing:.8px;color:var(--text-mute);text-transform:uppercase;margin-top:2px;padding-left:6px;border-left:3px solid var(--accent);line-height:1.2}
+.sr-row{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:10px;color:var(--text-mute);padding:0 2px}
+.sr-row b{font-size:10.5px;color:var(--text);font-weight:700}
+.sr-forces{display:flex;flex-direction:column;gap:4px;margin-top:2px}
+.sr-force{display:grid;grid-template-columns:24px 1fr 32px;align-items:center;gap:5px;font-size:9px;font-family:var(--f-mono);color:var(--text-dim)}
+.sr-force .sbar{height:5px;border-radius:3px;background:var(--bg);box-shadow:var(--sh-is);overflow:hidden}
+.sr-force .sbar i{display:block;height:100%;width:0;border-radius:3px;transition:width 90ms linear}
+.sr-force b{text-align:right;color:var(--text);font-weight:700;font-size:9px;font-variant-numeric:tabular-nums}
+.sr-btn{margin-top:auto;width:100%;min-height:30px;font-size:10.5px;font-weight:600;color:var(--accent-deep);border-radius:8px;box-shadow:var(--sh-rs);padding:4px 6px}
+.sr-btn:hover:not(:disabled){box-shadow:var(--sh-rm)}
 
 /* 侧边栏 */
 .sidebar{width:356px;flex-shrink:0;align-self:stretch;min-height:0;max-height:calc(100vh - 172px);background:var(--bg);box-shadow:var(--sh-rm);border-radius:var(--r-lg);padding:8px;display:flex;flex-direction:column;gap:8px}
@@ -306,6 +336,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
 .top-btn.on{box-shadow:var(--sh-is);color:var(--magenta-deep)}
 
 /* 响应式 */
+@media (max-width: 1320px) { .status-rail { display: none; } }
 @media (max-width: 1100px) {
   .main { flex-direction: column; align-items: center; }
   .sidebar { width: 100%; max-width: 960px; max-height: none; align-self:auto; }

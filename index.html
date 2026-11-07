@@ -32,6 +32,7 @@
   <button id="btnRun" class="primary" style="min-height:38px;padding:0 16px;"><svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg><span id="btnRunLabel">运行</span></button>
   <button id="btnStep" style="min-height:38px">单步</button>
   <button id="btnReset" style="min-height:38px">重置</button>
+  <button id="btnSolution" style="min-height:38px" title="载入本关参考答案并运行"><svg viewBox="0 0 24 24"><path d="M9.5 18h5"/><path d="M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .8 1.6V17h5.6v-1.6c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3z"/></svg><span>答案</span></button>
   <div class="sep"></div>
   <span class="lbl">倍率</span>
   <div class="group">
@@ -47,6 +48,26 @@
 
 <!-- 主体内容 -->
 <div class="main">
+  <aside class="status-rail" id="statusRail">
+    <div class="sr-head">小球</div>
+    <div class="sr-avatar"><canvas id="srBallCv" width="132" height="132"></canvas></div>
+    <div class="sr-name" id="srName">—</div>
+    <div class="sr-sub" id="srSub">—</div>
+    <div class="sr-chips" id="srChips"></div>
+    <div class="sr-sec">状态</div>
+    <div class="sr-row"><span>运行</span><b id="srState">编辑中</b></div>
+    <div class="sr-row"><span>接触</span><b id="srContact">—</b></div>
+    <div class="sr-row"><span>环境</span><b id="srEnv">—</b></div>
+    <div class="sr-sec">受力</div>
+    <div class="sr-forces" id="srForces"></div>
+    <div class="sr-sec">关卡</div>
+    <div class="sr-row"><span>进度</span><b id="srLevel">—</b></div>
+    <div class="sr-row"><span>预算</span><b id="srBudget">—</b></div>
+    <div class="sr-row"><span>用时</span><b id="srTime">—</b></div>
+    <div class="sr-row"><span>最佳</span><b id="srBest">—</b></div>
+    <button class="sr-btn" id="srSolution" title="载入本关参考答案">💡 看参考答案</button>
+  </aside>
+
   <div class="stage-wrap">
     <div class="stage" id="stage">
       <canvas id="cv"></canvas>

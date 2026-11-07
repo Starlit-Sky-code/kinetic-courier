@@ -500,6 +500,44 @@ test('曲线：点卡片开/关，再点同一张收起', () => {
   return '开/关/切换 正常';
 });
 
+test('参考答案：9 个关卡都能按答案跑通（且不超预算）', () => {
+  const a3 = loadApp();
+  const done = [];
+  for (let i = 0; i < a3.BUILTIN_LEVELS.length; i++) {
+    a3.state.devMode = false;
+    a3.eval(`loadLevel(${i})`);
+    const lv = a3.currentLevel();
+    a3.eval('loadSolution()');
+    ok(a3.state.mode === 'run', `第 ${i + 1} 关答案没跑起来（答案造价 ${a3.totalCost()} / 预算 ${lv.budget}）`);
+    for (let f = 0; f < 60 * 12 && a3.state.mode === 'run'; f++) a3.eval('stepSimulation(1/60)');
+    ok(a3.state.mode === 'done', `第 ${i + 1} 关答案没送达（${a3.state.elapsed.toFixed(1)}s）`);
+    done.push(`${i + 1}:${a3.state.elapsed.toFixed(1)}s`);
+  }
+  return done.join(' ');
+});
+
+test('电场：单点吸引（正吸负斥、随距离衰减、超距失效）', () => {
+  const probe = (mat, d) => {
+    setLevel({ start: { x: 400, y: 300 }, goal: { x: 900, y: 900, r: 1 } });
+    app.state.ball.material = mat; app.updateBallPhysics();
+    app.state.parts = [];
+    // 力心固定在 (570,300)
+    part('efield', { x: 470, y: 300 }, { x: 670, y: 300 }, { efieldDir: 'attract', efield: 4000 });
+    app.state.ball.x = 570 - d; app.state.ball.y = 300;
+    app.state.ball.vx = 0; app.state.ball.vy = 0; app.state.ball.emForces = [];
+    app.physicsStep(DT);
+    const f = app.state.ball.emForces.find((e) => e.type === 'efield');
+    return { a: app.state.ball.vx / DT, f: f ? f.magnitude : 0 };
+  };
+  const p100 = probe('positive', 100), p300 = probe('positive', 300);
+  const neg = probe('negative', 100), far = probe('positive', 600);
+  ok(p100.a > 1000, `正电荷没被吸向力心 a=${p100.a.toFixed(0)}`);
+  ok(neg.a < -1000, `负电荷没被推开 a=${neg.a.toFixed(0)}`);
+  ok(p100.f > p300.f, `力没有随距离衰减 ${p100.f.toFixed(0)} vs ${p300.f.toFixed(0)}`);
+  ok(far.f === 0, `超出 520px 仍在受力 f=${far.f}`);
+  return `a(+d100)=${p100.a.toFixed(0)} a(−d100)=${neg.a.toFixed(0)} F(d100)=${p100.f.toFixed(0)} F(d300)=${p300.f.toFixed(0)}`;
+});
+
 console.log('\n\x1b[1m== 新障碍 ==\x1b[0m');
 
 test('旋转杆：绕中点匀速转，一个周期回到原位', () => {

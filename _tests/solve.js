@@ -51,9 +51,10 @@ function evalParts(list) {
     app.state.parts.push(p);
   }
   if (cost > lv.budget) return { score: -1, done: false, why: 'over-budget', cost };
-  app.state.mode = 'run'; app.state.running = true;
-  app.state.elapsed = 0; app.state.acc = 0; app.state.lastT = 0;
-  app.resetBall();
+  /* 走和"载入参考答案"完全一致的流程，避免两套启动方式带来的偏差 */
+  app.eval('startRun()');
+  if (app.state.mode !== 'run') return { score: -1, done: false, why: 'start-failed', cost };
+  app.state.solutionPlay = true;
   const g = lv.goal;
   let minD = 1e9;
   for (let i = 0; i < 60 * 12; i++) {
