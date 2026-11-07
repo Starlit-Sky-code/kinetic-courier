@@ -67,8 +67,8 @@ const BUILTIN_LEVELS=[
    solution:[{type:'spring',a:{x:39,y:502},b:{x:253,y:560}},{type:'booster',a:{x:96,y:154},b:{x:251,y:202}}]},
   {name:'第 4 关 · 电场跳跃',badge:'电磁',hint:'电场区默认「单点吸引」：以电场中心为引力源，越近拉力越大（520px 之外无效）。',budget:240,refCost:200,defaultBall:{material:'positive',size:'medium'},start:{x:60,y:520},goal:{x:900,y:280,r:28},terrain:[{a:{x:0,y:580},b:{x:960,y:580}}],
    solution:[{type:'efield',efieldDir:'attract',a:{x:400,y:300},b:{x:500,y:300}},{type:'efield',efieldDir:'attract',a:{x:820,y:250},b:{x:880,y:250}}]},
-  {name:'第 5 关 · 铁磁吸引',badge:'电磁',hint:'铁磁球被任何磁极吸引，力更强。',budget:260,refCost:210,defaultBall:{material:'ferro',size:'medium'},start:{x:60,y:400},goal:{x:900,y:400,r:28},terrain:[{a:{x:0,y:460},b:{x:200,y:460}},{a:{x:760,y:460},b:{x:960,y:460}}],
-   solution:[{type:'spring',a:{x:35,y:425},b:{x:285,y:560}},{type:'ramp',a:{x:132,y:246},b:{x:296,y:190}}]},
+  {name:'第 5 关 · 铁磁吸引',badge:'电磁',hint:'铁磁球被任何磁极吸引，力更强。',budget:260,refCost:210,defaultBall:{material:'ferro',size:'medium'},start:{x:60,y:400},goal:{x:900,y:418,r:28},terrain:[{a:{x:0,y:460},b:{x:200,y:460}},{a:{x:760,y:460},b:{x:960,y:460}}],
+   solution:[{type:'ramp',a:{x:20,y:425},b:{x:200,y:455}},{type:'belt',a:{x:200,y:458},b:{x:540,y:458}},{type:'belt',a:{x:540,y:458},b:{x:760,y:458}}]},
 
   /* ---- 新关卡：引入旋转杆 / 尖刺 / 活塞 ---- */
   {name:'第 6 关 · 风车走廊',badge:'力学',hint:'两根旋转杆会把小球拨回去，等它们抬起来再过。',
@@ -888,7 +888,7 @@ function drawSpring(p,isSel){
     ctx.strokeStyle='rgba(108,140,255,.22)';ctx.lineWidth=26;ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();ctx.restore();
   }
-  const coils=Math.max(4,Math.round(L/15)),amp=Math.min(10,6+L*.015);
+  const coils=Math.max(4,Math.round(L/22)),amp=Math.min(7,3.5+L*.012);
   const zig=()=>{
     ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);
     for(let i=0;i<=coils;i++){
@@ -1394,11 +1394,7 @@ function buildBallSizes(){
 function refreshBallTab(){
   document.querySelectorAll('#ballMaterials .card').forEach(el=>el.classList.toggle('on',el.dataset.mat===state.ball.material));
   document.querySelectorAll('#ballSizes .card').forEach(el=>el.classList.toggle('on',el.dataset.size===state.ball.size));
-  const mat=BALL_MATERIALS[state.ball.material],sz=BALL_SIZES[state.ball.size],ball=state.ball;
-  if(!mat||!sz)return;
-  const cs=ball.charge>0?'+1':ball.charge<0?'−1':'0';
-  const ms=ball.mag===1?'N 极':ball.mag===-1?'S 极':ball.mag===2?'铁磁':'无';
-  $('ballInfo').innerHTML=`<div><span class="k">材质</span> <span class="v">${mat.name}</span></div><div><span class="k">大小</span> <span class="v">${sz.name}（r=${sz.r}）</span></div><div><span class="k">质量</span> <span class="v">${ball.mass.toFixed(1)} kg</span></div><div><span class="k">电荷 q</span> <span class="v">${cs}</span></div><div><span class="k">磁性</span> <span class="v">${ms}</span></div><div><span class="k">弹性 e</span> <span class="v">${ball.bounce.toFixed(2)}</span></div>`;
+  /* 小球的具体参数已经搬到左侧状态栏，这里不再重复渲染 */
 }
 function refreshEMStatus(){
   const ball=state.ball;
