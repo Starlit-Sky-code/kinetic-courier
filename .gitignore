@@ -2,7 +2,7 @@
 Thumbs.db
 *.log
 
-# 无头截图产物（用 _tests/shot.sh 重新生成）
+# 无头截图产物（用 _tests/shot.sh 重新生成；README 用的图放在 docs/）
 _tests/shots/
 
 # 旧版单文件时期的截图 / 调试残留
