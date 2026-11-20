@@ -10,9 +10,22 @@
   --sh-rl:10px 10px 24px var(--dark),-10px -10px 24px var(--light);
   --sh-is:inset 3px 3px 6px var(--dark),inset -3px -3px 6px var(--light);
   --sh-im:inset 4px 4px 10px var(--dark),inset -4px -4px 10px var(--light);
-  --dur-f:150ms;--dur-b:200ms;--ease:cubic-bezier(0.4,0,0.2,1);
+  /* 动效令牌：四档时长 + 四种性格的曲线（别让整页只有一条 0.3s ease） */
+  --dur-inst:90ms;--dur-fast:160ms;--dur-std:240ms;--dur-med:380ms;--dur-slow:640ms;
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --ease-in:cubic-bezier(.7,0,.84,0);
+  --ease-io:cubic-bezier(.76,0,.24,1);
+  --ease-back:cubic-bezier(.34,1.56,.64,1);
+  /* 用 linear() 采样的弹簧曲线：cubic-bezier 做不出"过冲再落定" */
+  --spring:linear(0,.32 8%,.79 20%,1.03 30%,1.01 46%,1);
+  --press-ease:var(--ease-back);   /* 不支持 linear() 时的回落 */
+  --dur-f:var(--dur-fast);--dur-b:var(--dur-std);--ease:var(--ease-out);
   --f-sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   --f-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+/* 弹簧曲线只在支持 linear() 的浏览器启用；不支持时上面的 --ease-back 照常工作 */
+@supports (transition-timing-function: linear(0,1)){
+  :root{--press-ease:var(--spring)}
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:var(--f-sans);font-size:14px;line-height:1.5;display:flex;justify-content:center;padding:12px;min-height:100vh;-webkit-font-smoothing:antialiased}
@@ -335,6 +348,103 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
 .top-btn{padding:6px 11px;min-height:32px;font-size:11.5px;font-weight:600;color:var(--text-dim);border-radius:8px;box-shadow:var(--sh-rs);white-space:nowrap}
 .top-btn.on{box-shadow:var(--sh-is);color:var(--magenta-deep)}
 
+/* ===================================================================
+   微动效层 —— 软 UI 的"手感"
+   三条原则（motion-web）：
+   1) 按下要立刻到底（90ms），松开才用弹簧回来 —— 不对称才是物理感；
+   2) 悬停反馈要说清"这个元件是什么"，不是所有卡片统一抬 4px；
+   3) 跟随类（标签软垫）只指数逼近、绝不回弹。
+   =================================================================== */
+
+/* 1 · 通用按压与回弹：box-shadow/颜色走快档，transform 走弹簧 */
+button,.card,.seg,.dash-item,.tab,.icon-btn,.dev-btn,.top-btn,.sr-btn,.chart-close,.pw-btn{
+  transition:box-shadow var(--dur-fast) var(--ease-out),
+             color var(--dur-fast) var(--ease-out),
+             background-color var(--dur-fast) var(--ease-out),
+             opacity var(--dur-fast) var(--ease-out),
+             transform var(--dur-std) var(--press-ease);
+}
+button:active:not(:disabled),
+.icon-btn:active:not(:disabled),
+.card:active,
+.seg:active,
+.dash-item:active,
+.tab:active{
+  transform:translateY(1px) scale(.972);
+  transition-duration:var(--dur-inst);
+}
+/* 主 CTA 体量大，压缩量要小，否则像橡皮 */
+.sm-start:active:not(:disabled){transform:translateY(0) scale(.985);transition-duration:var(--dur-inst)}
+.sm-item:active:not(:disabled){transform:translateY(0) scale(.984);transition-duration:var(--dur-inst)}
+
+/* 2 · 图标型反馈：图标自己对操作做反应，而不是整块卡片抬起来 */
+.card .ico{transition:transform var(--dur-std) var(--press-ease),box-shadow var(--dur-fast) var(--ease-out)}
+.card:hover .ico{transform:translateY(-1px) scale(1.08)}
+.card.on .ico{transform:scale(.93)}
+.icon-btn svg{transition:transform var(--dur-std) var(--press-ease)}
+.icon-btn:hover:not(:disabled) svg{transform:scale(1.12)}
+.icon-btn:active:not(:disabled) svg{transform:scale(.9)}
+
+/* 3 · 标签软垫：一块凸起的 neumorphic 垫子在标签下面滑过去 */
+.tabs{position:relative;isolation:isolate}
+.tab-rail{
+  position:absolute;left:0;top:0;width:0;height:0;border-radius:7px;
+  background:var(--bg);box-shadow:var(--sh-rs);z-index:-1;pointer-events:none;
+  will-change:transform;
+}
+.tab.on{background:transparent;box-shadow:none}
+.tab.on svg{transform:translateY(-1px)}
+.tab svg{transition:transform var(--dur-std) var(--press-ease)}
+
+/* 4 · 看板卡片：悬停让"曲线"提示滑进来；选中时底部拉出一条强调线 */
+.dashboard > .dash-item{overflow:hidden}
+.dash-tip{transform:translateX(-4px);transition:opacity var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out)}
+.dashboard > .dash-item:hover .dash-tip,.dashboard > .dash-item.on .dash-tip{opacity:.75;transform:translateX(0)}
+.dashboard > .dash-item::after{
+  content:'';position:absolute;left:7px;right:7px;bottom:2px;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,var(--accent),rgba(108,140,255,0));
+  transform:scaleX(0);transform-origin:left center;opacity:0;
+  transition:transform var(--dur-std) var(--ease-out),opacity var(--dur-fast) var(--ease-out);
+}
+.dashboard > .dash-item.on::after{transform:scaleX(1);opacity:.9}
+
+/* 5 · 曲线面板：从上往下"展开"（clip 擦除 + 位移），不是硬切 */
+.chart-panel.show{display:block;animation:chartIn var(--dur-med) var(--ease-out)}
+@keyframes chartIn{
+  from{opacity:0;transform:translateY(-8px);clip-path:inset(0 0 100% 0 round 14px)}
+  to{opacity:1;transform:none;clip-path:inset(0 0 0 0 round 14px)}
+}
+
+/* 6 · 提示条：从画布上沿落进来 */
+.alert-toast{transform:translate(-50%,-9px);transition:opacity var(--dur-std) var(--ease-out),transform var(--dur-std) var(--press-ease)}
+.alert-toast.show{transform:translate(-50%,0)}
+
+/* 7 · 结算弹窗：卡片弹入，星星一颗颗盖章 */
+.modal.show .card-modal{animation:modalIn var(--dur-med) var(--press-ease)}
+@keyframes modalIn{from{opacity:0;transform:translateY(16px) scale(.955)}to{opacity:1;transform:none}}
+.stars span{display:inline-block;animation:starPop var(--dur-med) var(--ease-back) backwards;animation-delay:calc(var(--i,0) * 90ms)}
+.stars span.off{opacity:.32}
+@keyframes starPop{from{opacity:0;transform:scale(.35) rotate(-20deg)}to{opacity:1;transform:none}}
+
+/* 8 · 开始菜单：二级项按 70ms 逐个落位（入场只做一次，悬停仍然归 CSS 管） */
+.sm-list .sm-item{animation:smItemIn var(--dur-med) var(--ease-out) backwards;animation-delay:calc(var(--i,0) * 70ms)}
+@keyframes smItemIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.sm-logo{animation:logoBreath 6.5s var(--ease-io) infinite alternate}
+@keyframes logoBreath{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+
+/* 9 · 空闲呼吸：小球头像缓慢起伏，让侧栏"没在死机" */
+.sr-avatar canvas{animation:avatarBreath 5s var(--ease-io) infinite alternate}
+@keyframes avatarBreath{from{transform:scale(1)}to{transform:scale(1.035)}}
+
+/* 10 · 力条与预算条改用减速曲线，数值跳变时读出"重量" */
+.sr-force .sbar i{transition:width var(--dur-fast) var(--ease-out)}
+.bar > i{transition:width var(--dur-std) var(--ease-out)}
+
+/* 11 · 键盘可达性：焦点环只对键盘出现，不污染鼠标操作 */
+button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px;outline-style:solid;
+}
+
 /* 响应式 */
 @media (max-width: 1320px) { .status-rail { display: none; } }
 @media (max-width: 1100px) {
@@ -360,4 +470,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
   .sm-hero canvas { aspect-ratio: 520/150; }
   .preview-win { width: calc(100vw - 20px); }
   .tut-tip { width: calc(100vw - 32px); }
+}
+
+/* 降低动效：所有装饰性动画归零，界面仍然完整可用（动效只是增强，不是内容） */
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    animation-delay:0ms !important;
+    transition-duration:.01ms !important;
+    scroll-behavior:auto !important;
+  }
+  .tab-rail{transition:none}
 }

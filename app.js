@@ -1365,8 +1365,42 @@ document.querySelectorAll('.tab').forEach(t=>{
     document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
     document.querySelectorAll('.tab-panel').forEach(x=>x.classList.remove('show'));
     t.classList.add('on');$(t.dataset.panel).classList.add('show');
+    tabRailSync(false);
   });
 });
+
+/* 标签软垫滑块：指数跟随（1-exp(-k·dt)），滑过去、到点即停。
+   这里刻意不用弹簧——它属于"跟随"而不是"落地"，过冲会读成故障。 */
+const REDUCE_MOTION=(window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):{matches:false});
+const TABRAIL={x:0,y:0,raf:0,last:0};
+function tabRailActive(){
+  const t=document.querySelector('.tab.on');
+  return t?{x:t.offsetLeft,y:t.offsetTop,w:t.offsetWidth,h:t.offsetHeight}:null;
+}
+function tabRailPaint(x,y,w,h){
+  const r=$('tabRail');if(!r)return;
+  r.style.width=w+'px';r.style.height=h+'px';
+  r.style.transform='translate3d('+x+'px,'+y+'px,0)';
+}
+function tabRailStop(){if(TABRAIL.raf){cancelAnimationFrame(TABRAIL.raf);TABRAIL.raf=0;}}
+function tabRailSync(snap){
+  const g=tabRailActive(),r=$('tabRail');if(!g||!r||!g.w)return;
+  if(snap||REDUCE_MOTION.matches){
+    tabRailStop();TABRAIL.x=g.x;TABRAIL.y=g.y;tabRailPaint(g.x,g.y,g.w,g.h);return;
+  }
+  TABRAIL.y=g.y;tabRailPaint(TABRAIL.x,TABRAIL.y,g.w,g.h);
+  if(!TABRAIL.raf){TABRAIL.last=performance.now();TABRAIL.raf=requestAnimationFrame(tabRailTick);}
+}
+function tabRailTick(now){
+  const g=tabRailActive(),r=$('tabRail');
+  if(!r||!g){TABRAIL.raf=0;return;}
+  const dt=Math.min(1/30,(now-TABRAIL.last)/1000)||1/60;TABRAIL.last=now;
+  TABRAIL.x+=(g.x-TABRAIL.x)*(1-Math.exp(-24*dt));
+  TABRAIL.y=g.y;
+  if(Math.abs(g.x-TABRAIL.x)<0.2){TABRAIL.x=g.x;tabRailPaint(g.x,g.y,g.w,g.h);TABRAIL.raf=0;return;}
+  tabRailPaint(TABRAIL.x,g.y,g.w,g.h);
+  TABRAIL.raf=requestAnimationFrame(tabRailTick);
+}
 function buildBallMaterials(){
   const grid=$('ballMaterials');grid.innerHTML='';
   Object.entries(BALL_MATERIALS).forEach(([key,mat])=>{
@@ -1942,7 +1976,7 @@ function updateStatusText(){
 function showModal(stars,cost,time,best){
   const sol=state.solutionPlay;
   $('mTitle').textContent=sol?'参考答案送达':(stars===3?'完美送达！':stars===2?'顺利送达！':'送达成功');
-  $('mStars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
+  $('mStars').innerHTML=[0,1,2].map(i=>`<span class="${i<stars?'on':'off'}" style="--i:${i}">${i<stars?'★':'☆'}</span>`).join('');
   $('mCost').textContent=cost;$('mTime').textContent=time.toFixed(2)+'s';
   $('mBest').textContent=sol?'不计入最佳':(best?`${best.cost}（${best.time}s）`:'—');
   $('modal').classList.add('show');
@@ -2578,6 +2612,7 @@ $('tutSkip').addEventListener('click',()=>endTutorial());
 $('btnTut').addEventListener('click',startTutorial);
 window.addEventListener('resize',()=>{
   requestAnimationFrame(fitCanvas);
+  tabRailSync(true);
   if(tutLayer.classList.contains('show')){
     const s=TUT_STEPS[tutIdx],el=s&&document.querySelector(s.sel);
     if(el)placeTut(el,s);
@@ -2592,7 +2627,11 @@ function init(){
   buildBallMaterials();buildBallSizes();buildPartsGrid();
   loadLevel(3); // 默认加载第 4 关，方便直接测试电场
   updateUndoRedo();refreshDevUI();
+  // 菜单二级项的入场错峰：只写一次 --i，动画随 display 切换自然重放
+  document.querySelectorAll('.sm-list .sm-item').forEach((el,i)=>el.style.setProperty('--i',i));
   requestAnimationFrame(loop);
   openStartMenu();
+  tabRailSync(true);
+  if(window.ResizeObserver)new ResizeObserver(()=>tabRailSync(true)).observe(document.querySelector('.tabs'));
 }
 init();

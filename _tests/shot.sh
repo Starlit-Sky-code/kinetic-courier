@@ -18,7 +18,7 @@ inject = """
 (function(){
   const q=new URLSearchParams(location.search);
   const st=document.createElement('style');
-  st.textContent='*{animation:none!important;transition:none!important}'+(q.get('menu')?'':'#startMenu,#modal{display:none!important}')+'.tut-layer{display:none!important}';
+  st.textContent='*{animation:none!important;transition:none!important}'+(q.get('menu')?'':'#startMenu{display:none!important}')+(q.get('modal')?'':'#modal{display:none!important}')+'.tut-layer{display:none!important}';
   document.head.appendChild(st);
   function showErr(msg){
     let d=document.getElementById('__err');
@@ -106,7 +106,7 @@ inject = """
       runFrames(1.35);
       render();
     }
-    if(q.get('tab')){ try{ document.querySelector('.tab[data-panel="'+q.get('tab')+'"]').click(); }catch(e){} }
+    if(q.get('tab')){ try{ document.querySelector('.tab[data-panel="'+q.get('tab')+'"]').click(); tabRailSync(true); }catch(e){} }
     if(q.get('level')){
       try{ state.devMode=true; loadLevel(+q.get('level')-1); state.selected=null; refreshProps(); syncUI(); render(); }catch(e){}
     }
@@ -126,6 +126,7 @@ inject = """
       try{ state.menuOpen=false; drawMenuHero(+(q.get('hmenusec')||2400)); }catch(e){}
     }
     if(q.get('about')){ try{ $('smAbout').classList.add('show'); }catch(e){} }
+    if(q.get('modal')){ try{ showModal(2,120,4.5,{cost:110,time:4.2}); }catch(e){} }
   });
 })();
 </script>
