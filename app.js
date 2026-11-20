@@ -85,7 +85,7 @@ const BUILTIN_LEVELS=[
   {name:'第 2 关 · 断桥',badge:'力学',hint:'弹簧弹射 + 弹板反弹。',budget:130,refCost:118,defaultBall:{material:'plastic',size:'medium'},start:{x:70,y:410},goal:{x:870,y:420,r:28},terrain:[{a:{x:0,y:460},b:{x:220,y:460}},{a:{x:700,y:460},b:{x:960,y:460}}],
    solution:[{type:'spring',a:{x:40,y:430},b:{x:130,y:510},k:1100}]},
   {name:'第 3 关 · 磁力隧道',badge:'电磁',hint:'N 极球被磁铁吸引/排斥。',budget:220,refCost:180,defaultBall:{material:'north',size:'medium'},start:{x:60,y:460},goal:{x:900,y:460,r:28},terrain:[{a:{x:0,y:520},b:{x:960,y:520}}],
-   solution:[]},
+   solution:[{type:'spring',a:{x:55,y:480},b:{x:151,y:498}},{type:'ramp',a:{x:453,y:286},b:{x:743,y:384}},{type:'magnet',a:{x:83,y:208},b:{x:246,y:217},magK:2e7}]},
   {name:'第 4 关 · 电场跳跃',badge:'电磁',hint:'电场区默认「单点吸引」：以电场中心为引力源，越近拉力越大（520px 之外无效）。',budget:240,refCost:200,defaultBall:{material:'positive',size:'medium'},start:{x:60,y:520},goal:{x:900,y:280,r:28},terrain:[{a:{x:0,y:580},b:{x:960,y:580}}],
    solution:[{type:'efield',efieldDir:'attract',a:{x:400,y:300},b:{x:500,y:300}},{type:'efield',efieldDir:'attract',a:{x:820,y:250},b:{x:880,y:250}}]},
   {name:'第 5 关 · 铁磁吸引',badge:'电磁',hint:'铁磁球被任何磁极吸引，力更强。',budget:260,refCost:210,defaultBall:{material:'ferro',size:'medium'},start:{x:60,y:400},goal:{x:900,y:418,r:28},terrain:[{a:{x:0,y:460},b:{x:200,y:460}},{a:{x:760,y:460},b:{x:960,y:460}}],
