@@ -14,9 +14,9 @@
   <div class="title"><span id="lvName">第 1 关</span><span class="badge" id="lvBadge">力学</span></div>
   <div class="hint" id="lvHint"></div>
   <div class="top-stats">
-    <span>状态：<b id="stTxt">编辑中</b></span>
-    <span>用时：<b id="tmTxt">0.00s</b></span>
-    <span>最佳：<b id="bestTxt">—</b></span>
+    <span class="ts"><span class="ts-k">状态</span><b class="ts-v" id="stTxt" data-state="edit">编辑中</b></span>
+    <span class="ts"><span class="ts-k">用时</span><b class="ts-v" id="tmTxt">0.00s</b></span>
+    <span class="ts"><span class="ts-k">最佳</span><b class="ts-v" id="bestTxt">—</b></span>
   </div>
   <div class="budget-wrap"><span>预算</span><div class="bar" id="bar"><i></i></div><span id="costTxt">0/0</span></div>
   <button class="top-btn" id="btnTut" title="新手教程">🎓 教程</button>
@@ -54,16 +54,17 @@
     <div class="sr-name" id="srName">—</div>
     <div class="sr-sub" id="srSub">—</div>
     <div class="sr-chips" id="srChips"></div>
-    <div class="sr-sec">状态</div>
-    <div class="sr-row"><span>运行</span><b id="srState">编辑中</b></div>
+
+    <div class="sr-state" id="srStateWrap" data-state="edit"><i></i><b id="srState">编辑中</b></div>
     <div class="sr-row"><span>接触</span><b id="srContact">—</b></div>
     <div class="sr-row"><span>环境</span><b id="srEnv">—</b></div>
+
     <div class="sr-sec">受力</div>
     <div class="sr-forces" id="srForces"></div>
+
     <div class="sr-sec">关卡</div>
-    <div class="sr-row"><span>进度</span><b id="srLevel">—</b></div>
+    <div class="sr-hero"><b id="srLevel">—</b><span id="srTime">—</span></div>
     <div class="sr-row"><span>预算</span><b id="srBudget">—</b></div>
-    <div class="sr-row"><span>用时</span><b id="srTime">—</b></div>
     <div class="sr-row"><span>最佳</span><b id="srBest">—</b></div>
     <button class="sr-btn" id="srSolution" title="载入本关参考答案">💡 看参考答案</button>
   </aside>
@@ -108,8 +109,9 @@
 
     <!-- 底部图例 -->
     <div class="legend" id="legend">
-      <b style="color:#d84848">mg 重力</b><b style="color:#3a70c8">N 支持力</b><b style="color:#c08018">f 摩擦</b>
-      <b style="color:#c04878">F弹 弹力</b><b style="color:#b85a9e">F磁 磁力</b><b style="color:#3a80a0">F电 电场力</b><b style="color:#7a5aa8">F引 引力</b><b style="color:#3a8a6a">F风 风力</b><b style="color:#3a9858">v 速度</b>
+      <span class="lg"><b style="color:#3a9858">v 速度</b></span>
+      <span class="lg"><b style="color:#d84848">mg 重力</b><b style="color:#3a70c8">N 支持力</b><b style="color:#c08018">f 摩擦</b><b style="color:#c04878">F弹</b></span>
+      <span class="lg"><b style="color:#3a80a0">F电</b><b style="color:#b85a9e">F磁</b><b style="color:#7a5aa8">F引</b><b style="color:#3a8a6a">F风</b></span>
     </div>
   </div>
 

@@ -17,6 +17,24 @@ const MAX_FRAME_SIM=.1, MAX_TIME_SCALE=2, MAX_SUBSTEP=Math.ceil(MAX_FRAME_SIM*MA
 const MAX_SPEED=3000;            // 3000*DT = 12.5px < 2×最小球半径(20px)，不会穿透线段
 const MIN_BOUNCE_V=12;           // 低于此法向速度不再反弹，消除静止时的微弹跳
 const STILL_SPEED=6, STILL_TIME=3;   // 小球连续静止 3s 自动暂停
+const TRAIL_MAX_AGE=.9, TRAIL_BANDS=18;  // 拖尾存活秒数 / 分层数（越靠尾越细越淡）
+
+/* 碰撞震屏：多个来源取 max 不相加（否则连续撞击会抖成癫痫），
+   两轴用不同频率（同频会画圆，读成晃动而不是冲击），幅度线性衰减到 0。 */
+const SHAKE={amp:0,end:0,dur:1};
+const _perfNow=(typeof performance!=='undefined'&&performance.now)?()=>performance.now():()=>Date.now();
+function addShake(amp,dur){
+  if(REDUCE_MOTION.matches||state.mode!=='run')return;
+  const now=_perfNow(),end=now+dur*1000;
+  if(amp>SHAKE.amp)SHAKE.amp=amp;
+  if(end>SHAKE.end){SHAKE.end=end;SHAKE.dur=dur*1000;}
+}
+function shakeOffset(now){
+  if(SHAKE.amp<=0)return null;
+  if(now>SHAKE.end){SHAKE.amp=0;return null;}
+  const e=(SHAKE.end-now)/SHAKE.dur,t=now/1000;
+  return {x:Math.sin(t*47)*SHAKE.amp*e,y:Math.sin(t*31+1.3)*SHAKE.amp*e};
+}
 const HIST_MAX=1800, CHART_WINDOW=10; // 曲线历史点数 / 显示窗口（秒）
 
 const C={bg:'#e8ecf3',grid:'#dde2eb',gridBold:'#d2d9e4',terrain:'#c2cad8',terrainHi:'#dde3ec',terrainLo:'#aab4c4',goal:'#c8a040',start:'#8fa8d0',text:'#3a4553',textDim:'#6e7b8e',fG:'#d84848',fN:'#3a70c8',fF:'#c08018',fS:'#c04878',fV:'#3a9858',fM:'#b85a9e',fE:'#3a80a0',fGr:'#7a5aa8',sel:'#6c8cff',magN:'#e05a5a',magS:'#4a70c8',grav:'#7a5aa8',portal:'#9a6ac8',boost:'#3a8a6a'};
@@ -290,6 +308,8 @@ function collide(ball,s,dt){
   if(s.type==='spring'&&s.ref&&s.ref.cd<=0&&vn<-50){vn=s.power;s.ref.cd=.28;ball.vx=nx*vn+tx*vt;ball.vy=ny*vn+ty*vt;ball.contacts.push({nx,ny,tx,ty,N:s.power*ball.mass*12,fric:0,vt,vn,type:'spring',mu:0,label:'弹簧'});return;}
   const sVn=s.vn||0;                       /* 活塞等运动表面的法向速度 */
   const vrel=vn-sVn;
+  /* 只有真正的撞击才震：静止接触的 vrel 接近 0，被阈值挡掉 */
+  if(vrel<-120)addShake(Math.min(7,(Math.abs(vrel)-120)*.012),.10+Math.min(.2,Math.abs(vrel)*.0002));
   if(vrel<0){
     /* 恢复系数带阈值：低于 MIN_BOUNCE_V 直接吸收，避免静止时无休止微弹跳 */
     if(s.e>0&&vrel<-MIN_BOUNCE_V)vn=sVn-vrel*Math.max(s.e,ball.bounce*.5);
@@ -450,7 +470,9 @@ function physicsStep(dt,segs){
   checkPortals(ball);
   if(state.settings.showTrail){
     const tr=ball.trail,last=tr[tr.length-1];
-    if(!last||dist(last.x,last.y,ball.x,ball.y)>6){tr.push({x:ball.x,y:ball.y});if(tr.length>260)tr.shift();}
+    if(!last||dist(last.x,last.y,ball.x,ball.y)>6){tr.push({x:ball.x,y:ball.y,t:state.elapsed});if(tr.length>260)tr.shift();}
+    /* 按"年龄"裁剪：慢速时不要拖一条横贯全屏的旧线 */
+    while(tr.length&&state.elapsed-tr[0].t>TRAIL_MAX_AGE)tr.shift();
   }else if(ball.trail.length)ball.trail.length=0;
 }
 
@@ -1162,13 +1184,30 @@ function drawOffscreenHint(){
 }
 
 /* ============ 小球 ============ */
+/* 拖尾：按年龄分 TRAIL_BANDS 段描边，越靠尾越细越淡；整体亮度再乘速度项。
+   单条 polyline 的等宽等透明度读不出"运动"，分段才像速度的残余。 */
+function drawTrail(){
+  const tr=state.ball.trail;if(tr.length<2)return;
+  const n=tr.length,sp=Math.hypot(state.ball.vx,state.ball.vy);
+  const gain=.5+.5*Math.min(1,sp/700);
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  for(let b=0;b<TRAIL_BANDS;b++){
+    const i0=Math.floor(b*n/TRAIL_BANDS);
+    const i1=Math.min(n-1,Math.floor((b+1)*n/TRAIL_BANDS));
+    if(i1<=i0)continue;
+    const u=(i0+i1)/(2*Math.max(1,n-1));            /* 0=尾 1=头 */
+    const a=(.05+Math.pow(u,1.7)*.58)*gain;
+    const s0=Math.max(0,i0-1);                      /* 多带一点，段与段之间不留缝 */
+    ctx.beginPath();ctx.moveTo(tr[s0].x,tr[s0].y);
+    for(let i=i0;i<=i1;i++)ctx.lineTo(tr[i].x,tr[i].y);
+    ctx.strokeStyle='rgba(224,160,80,'+a.toFixed(3)+')';
+    ctx.lineWidth=1+u*3.1;ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawBall(){
   const ball=state.ball,mat=BALL_MATERIALS[ball.material];if(!mat)return;
-  if(state.settings.showTrail&&ball.trail.length>1){
-    ctx.beginPath();ctx.moveTo(ball.trail[0].x,ball.trail[0].y);
-    for(let i=1;i<ball.trail.length;i++)ctx.lineTo(ball.trail[i].x,ball.trail[i].y);
-    ctx.strokeStyle='rgba(224,160,80,.45)';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.stroke();
-  }
+  if(state.settings.showTrail&&ball.trail.length>1)drawTrail();
   if(ball.inEField&&state.mode==='run'){
     const pulse=.6+Math.sin(performance.now()/150)*.4;
     ctx.save();ctx.strokeStyle=`rgba(58,128,160,${.5*pulse})`;ctx.lineWidth=4;
@@ -1217,9 +1256,13 @@ function drawEditOverlay(){
 
 /* ============ 主循环 ============ */
 function render(){
-  resetLabelBoxes();drawGrid();drawTerrain();drawStart();drawGoal();
+  resetLabelBoxes();
+  const sh=shakeOffset(_perfNow());
+  ctx.save();if(sh)ctx.translate(sh.x,sh.y);
+  drawGrid();drawTerrain();drawStart();drawGoal();
   for(const p of state.parts)drawPart(p,p===state.selected);
   drawDrawingPreview();drawBall();drawMagnetForceLines();drawElectricPushArrow();drawForceAnalysis();drawOffscreenHint();drawEditOverlay();
+  ctx.restore();
 }
 /* 固定时间步推进：把帧时间累加到 acc，按 DT 逐步模拟。
    - 每帧只构建一次线段表，供本帧所有子步共用
@@ -1762,6 +1805,8 @@ function refreshStatusRail(){
     $('srChips').innerHTML=[q,mag,'弹性 '+ball.bounce.toFixed(2)].map(t=>`<span class="sr-chip">${t}</span>`).join('');
   }
   $('srState').textContent=state.mode==='edit'?'编辑中':state.mode==='done'?'已完成':(state.running?'运行中':(state.stillPaused?'静止暂停':'已暂停'));
+  const stEl=$('srStateWrap');
+  if(stEl)stEl.dataset.state=state.mode==='edit'?'edit':state.mode==='done'?'done':state.running?'run':(state.stillPaused?'still':'pause');
 
   let contact='—';
   if(state.mode==='run'){
@@ -1781,7 +1826,7 @@ function refreshStatusRail(){
   $('srEnv').textContent=env.length?env.join(' · '):'—';
   $('srLevel').textContent=(state.li+1)+'/'+state.allLevels.length;
   $('srBudget').textContent=state.devMode?totalCost()+'/∞':totalCost()+'/'+currentLevel().budget;
-  $('srTime').textContent=state.elapsed>0?state.elapsed.toFixed(2)+'s':'—';
+  $('srTime').textContent=state.elapsed.toFixed(2)+'s';
   const best=state.bestMap['lv'+state.li];
   $('srBest').textContent=best?`${best.cost}(${best.time}s)`:'—';
 
@@ -1795,7 +1840,9 @@ function refreshStatusRail(){
   }
   const mg=G*ball.mass;
   const vals=[mg,N,f,fe,fm,fg];
-  const mx=Math.max(1,...vals);
+  /* 固定的参考量 2.5·mg：柱子不会因为某一帧冒出个大力就整体缩放，
+     而且不同时刻的柱子可以直接横向比较 */
+  const mx=Math.max(mg*2.5,1);
   for(let i=0;i<_srRows.length;i++){
     const r=_srRows[i];
     r.bar.style.width=Math.min(100,vals[i]/mx*100)+'%';
@@ -1971,6 +2018,8 @@ function syncUI(){
 }
 function updateStatusText(){
   $('stTxt').textContent=state.mode==='edit'?'编辑中':state.mode==='run'?(state.running?'运行中':(state.stillPaused?'静止暂停':'已暂停')):'已完成';
+  const st=$('stTxt');
+  if(st)st.dataset.state=state.mode==='edit'?'edit':state.mode==='done'?'done':state.running?'run':(state.stillPaused?'still':'pause');
   $('tmTxt').textContent=state.elapsed.toFixed(2)+'s';
 }
 function showModal(stars,cost,time,best){

@@ -45,7 +45,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--f-sans);font-size:
 .bar>i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#a8c4e8,#8fb3e0);border-radius:5px;transition:width var(--dur-f) var(--ease)}
 .bar.over>i{background:linear-gradient(90deg,#e0a0a0,#d08080)}
 .bar.dev>i{background:linear-gradient(90deg,#b85a9e,#8a3a72)}
-.dev-btn{padding:6px 12px;border-radius:var(--r-sm);border:none;background:var(--bg);color:var(--text-dim);font-family:var(--f-sans);font-size:12px;font-weight:600;cursor:pointer;box-shadow:var(--sh-rs);transition:all var(--dur-f) var(--ease)}
+.dev-btn{padding:6px 12px;border-radius:var(--r-sm);border:none;background:var(--bg);color:var(--text-dim);font-family:var(--f-sans);font-size:12px;font-weight:600;cursor:pointer;box-shadow:var(--sh-rs);transition:box-shadow var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),transform var(--dur-std) var(--press-ease)}
 .dev-btn.on{box-shadow:var(--sh-is);color:var(--magenta-deep)}
 
 /* 工具栏 */
@@ -53,7 +53,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--f-sans);font-size:
 .toolbar .group{display:flex;gap:4px;align-items:center}
 .toolbar .sep{width:1px;height:22px;background:var(--dark);opacity:.35;margin:0 4px}
 .toolbar .lbl{font-size:11px;color:var(--text-mute);margin:0 4px}
-.icon-btn{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:none;border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer;box-shadow:var(--sh-rs);transition:all var(--dur-f) var(--ease)}
+.icon-btn{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:none;border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer;box-shadow:var(--sh-rs);transition:box-shadow var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),transform var(--dur-std) var(--press-ease)}
 .icon-btn:hover:not(:disabled){box-shadow:var(--sh-rm)}
 .icon-btn:active:not(:disabled){box-shadow:var(--sh-is);transform:translateY(1px)}
 .icon-btn:disabled{opacity:.4;cursor:not-allowed}
@@ -123,7 +123,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 
 /* 电场模式选择（2×2 分段按钮） */
 .seg-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 6px}
-.seg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:46px;padding:5px 4px;border-radius:10px;background:var(--bg);box-shadow:var(--sh-rs);color:var(--text);font-family:var(--f-sans);cursor:pointer;transition:all var(--dur-f) var(--ease)}
+.seg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:46px;padding:5px 4px;border-radius:10px;background:var(--bg);box-shadow:var(--sh-rs);color:var(--text);font-family:var(--f-sans);cursor:pointer;transition:box-shadow var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),transform var(--dur-std) var(--press-ease)}
 .seg b{font-size:12px;font-weight:700}
 .seg i{font-size:9.5px;font-style:normal;color:var(--text-mute)}
 .seg:hover:not(:disabled){box-shadow:var(--sh-rm)}
@@ -162,7 +162,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 /* 侧边栏 */
 .sidebar{width:356px;flex-shrink:0;align-self:stretch;min-height:0;max-height:calc(100vh - 172px);background:var(--bg);box-shadow:var(--sh-rm);border-radius:var(--r-lg);padding:8px;display:flex;flex-direction:column;gap:8px}
 .tabs{display:flex;padding:4px;gap:4px;background:var(--bg);box-shadow:var(--sh-is);border-radius:var(--r-sm);flex-shrink:0}
-.tab{flex:1;padding:8px 2px;min-height:40px;border:none;border-radius:7px;background:transparent;color:var(--text-dim);font-family:var(--f-sans);font-size:11px;font-weight:600;cursor:pointer;transition:all var(--dur-b) var(--ease);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tab{flex:1;padding:8px 2px;min-height:40px;border:none;border-radius:7px;background:transparent;color:var(--text-dim);font-family:var(--f-sans);font-size:11px;font-weight:600;cursor:pointer;transition:box-shadow var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),transform var(--dur-std) var(--press-ease);display:flex;flex-direction:column;align-items:center;gap:2px}
 .tab:hover{color:var(--text)}
 .tab.on{background:var(--bg);color:var(--accent-deep);box-shadow:var(--sh-rs)}
 .tab.dev{color:var(--magenta-deep)}
@@ -184,10 +184,10 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .section-gap{margin-top:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
 .grid.three{grid-template-columns:1fr 1fr 1fr}
-.card{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;min-height:56px;border:none;border-radius:var(--r-sm);background:var(--bg);color:var(--text);font-family:var(--f-sans);font-size:11px;font-weight:500;cursor:pointer;box-shadow:var(--sh-rs);transition:all var(--dur-b) var(--ease);text-align:center;line-height:1.2}
+.card{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;min-height:56px;border:none;border-radius:var(--r-sm);background:var(--bg);color:var(--text);font-family:var(--f-sans);font-size:11px;font-weight:500;cursor:pointer;box-shadow:var(--sh-rs);transition:box-shadow var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),transform var(--dur-std) var(--press-ease);text-align:center;line-height:1.2}
 .card:hover{box-shadow:var(--sh-rm)}
 .card.on{box-shadow:var(--sh-is);color:var(--accent-deep)}
-.card .ico{width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:var(--bg);box-shadow:var(--sh-rs);transition:all var(--dur-b) var(--ease);flex-shrink:0}
+.card .ico{width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:var(--bg);box-shadow:var(--sh-rs);transition:box-shadow var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),transform var(--dur-std) var(--press-ease);flex-shrink:0}
 .card.on .ico{box-shadow:var(--sh-is)}
 .card .ico svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .card.mag{color:var(--magenta-deep)}
@@ -195,7 +195,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .card.dev{color:var(--cyan-deep)}
 .card .sub{font-size:9px;color:var(--text-mute);font-weight:400}
 
-button{padding:8px 12px;min-height:36px;border:none;border-radius:var(--r-sm);background:var(--bg);color:var(--text);font-family:var(--f-sans);font-size:12px;font-weight:500;cursor:pointer;box-shadow:var(--sh-rs);transition:all var(--dur-f) var(--ease);display:inline-flex;align-items:center;justify-content:center;gap:5px}
+button{padding:8px 12px;min-height:36px;border:none;border-radius:var(--r-sm);background:var(--bg);color:var(--text);font-family:var(--f-sans);font-size:12px;font-weight:500;cursor:pointer;box-shadow:var(--sh-rs);transition:box-shadow var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),transform var(--dur-std) var(--press-ease);display:inline-flex;align-items:center;justify-content:center;gap:5px}
 button:hover:not(:disabled){box-shadow:var(--sh-rm)}
 button:active:not(:disabled){box-shadow:var(--sh-is);transform:translateY(1px)}
 button:disabled{opacity:.4;cursor:not-allowed}
@@ -208,9 +208,9 @@ button.speed.on{color:var(--accent-deep);box-shadow:var(--sh-is)}
 button.sm{padding:6px 9px;min-height:32px;font-size:11px}
 button.full{width:100%}
 button.toggle{justify-content:flex-start;font-weight:600}
-button.toggle .ind{margin-left:auto;width:30px;height:16px;border-radius:8px;background:var(--bg);box-shadow:var(--sh-is);position:relative;transition:all var(--dur-b) var(--ease);flex-shrink:0}
-button.toggle .ind::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--bg);box-shadow:var(--sh-rs);transition:all var(--dur-b) var(--ease)}
-button.toggle.on .ind::after{left:16px;background:var(--accent)}
+button.toggle .ind{margin-left:auto;width:30px;height:16px;border-radius:8px;background:var(--bg);box-shadow:var(--sh-is);position:relative;transition:background-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out);flex-shrink:0}
+button.toggle .ind::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--bg);box-shadow:var(--sh-rs);transition:transform var(--dur-std) var(--press-ease),background-color var(--dur-fast) var(--ease-out)}
+button.toggle.on .ind::after{transform:translateX(14px);background:var(--accent)}
 button.toggle.on{color:var(--accent-deep)}
 button svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .btn-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
@@ -347,6 +347,57 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
 /* 顶栏小按钮 */
 .top-btn{padding:6px 11px;min-height:32px;font-size:11.5px;font-weight:600;color:var(--text-dim);border-radius:8px;box-shadow:var(--sh-rs);white-space:nowrap}
 .top-btn.on{box-shadow:var(--sh-is);color:var(--magenta-deep)}
+
+/* ===================================================================
+   信息层次 —— 三级字号 + 语义色：先看数、再看标签、最后看提示
+   =================================================================== */
+
+/* 顶栏：状态/用时/最佳 改成"小标签 + 大数字" */
+.top-stats{display:flex;gap:16px;align-items:center;white-space:nowrap}
+.top-stats .ts{display:flex;align-items:baseline;gap:5px}
+.top-stats .ts-k{font-size:10px;color:var(--text-mute);letter-spacing:.4px}
+.top-stats .ts-v{font-size:13.5px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;transition:color var(--dur-fast) var(--ease-out)}
+.top-stats .ts-v[data-state="run"]{color:var(--green-deep)}
+.top-stats .ts-v[data-state="pause"],.top-stats .ts-v[data-state="still"]{color:var(--amber-deep)}
+.top-stats .ts-v[data-state="done"]{color:var(--accent-deep)}
+
+/* 左栏：运行状态药丸（颜色即状态，运行时有极淡的呼吸环） */
+.sr-state{display:flex;align-items:center;gap:6px;margin-top:2px;padding:5px 8px;border-radius:8px;
+  background:var(--bg);box-shadow:var(--sh-is);font-size:11px;font-weight:700;color:var(--text-dim)}
+.sr-state i{width:7px;height:7px;border-radius:50%;background:var(--text-mute);flex:0 0 7px;
+  transition:background-color var(--dur-fast) var(--ease-out)}
+.sr-state[data-state="run"]{color:var(--green-deep)}
+.sr-state[data-state="run"] i{background:#3d8a5c;animation:srPulse 1.7s var(--ease-io) infinite}
+.sr-state[data-state="pause"],.sr-state[data-state="still"]{color:var(--amber-deep)}
+.sr-state[data-state="pause"] i,.sr-state[data-state="still"] i{background:#b8862a}
+.sr-state[data-state="done"]{color:var(--accent-deep)}
+.sr-state[data-state="done"] i{background:var(--accent-deep)}
+@keyframes srPulse{0%,100%{box-shadow:0 0 0 2px rgba(61,138,92,.20)}50%{box-shadow:0 0 0 5px rgba(61,138,92,.04)}}
+
+/* 左栏：进度与用时才是这一栏的主角 */
+.sr-hero{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:1px 2px 2px}
+.sr-hero b{font-size:10.5px;font-weight:700;color:var(--text-mute);font-variant-numeric:tabular-nums}
+.sr-hero span{font-size:17px;font-weight:800;letter-spacing:-.3px;line-height:1.15;color:var(--text);font-variant-numeric:tabular-nums}
+
+/* 分组之间用发丝线，比重复的小标题更安静 */
+.sr-sec{margin-top:7px;padding-top:6px;border-top:1px solid rgba(163,177,198,.34)}
+
+/* 图例：按 运动 / 力学 / 场 分三组，比一排彩虹字符串好读 */
+.legend{display:flex;flex-wrap:wrap;gap:4px 0;justify-content:center;align-items:center;
+  font-size:10.5px;color:var(--text-mute);max-width:var(--stage-w);width:100%;padding:0 4px;line-height:1.6}
+.legend .lg{display:inline-flex;align-items:center;gap:9px;padding:0 11px;border-left:1px solid rgba(163,177,198,.5)}
+.legend .lg:first-child{border-left:none;padding-left:2px}
+.legend .lg:last-child{padding-right:2px}
+.legend b{font-weight:600;white-space:nowrap}
+
+/* 看板：数值直接用系列色，和曲线、受力箭头一一对应，不用再猜哪个是哪个 */
+#d_v{color:#3a8a5c}
+#d_n{color:#3a70c8}
+#d_f{color:var(--amber-deep)}
+#d_fe{color:var(--cyan-deep)}
+#d_fm{color:var(--magenta-deep)}
+#d_fg{color:#6a4a92}
+.dash-item .v{font-size:13px}
 
 /* ===================================================================
    微动效层 —— 软 UI 的"手感"

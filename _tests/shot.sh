@@ -55,6 +55,15 @@ inject = """
       lv.goal={x:600,y:480,r:28};   // 跑完再挪到小球旁边，复现"终点圈压小球"
       state.mode='run';state.running=false;syncUI();render();
     }
+    if(scene==='trail'){
+      const lv=currentLevel();
+      lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
+      lv.start={x:150,y:150};lv.goal={x:900,y:120,r:28};
+      state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
+      state.ball.vx=430;state.ball.vy=-200;
+      runFrames(0.55);
+      render();
+    }
     if(scene==='efield'){
       state.parts=[];
       state.parts.push({type:'efield',a:{x:420,y:300},b:{x:620,y:300},cost:40,cd:0,efield:4000,efieldDir:'attract'});
