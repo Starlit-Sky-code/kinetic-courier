@@ -121,6 +121,7 @@
       <button class="tab on" data-panel="tabBall"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>小球</button>
       <button class="tab" data-panel="tabMech"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>力学</button>
       <button class="tab" data-panel="tabEM"><svg viewBox="0 0 24 24"><path d="M6 4v10a6 6 0 0 0 12 0V4"/><path d="M6 4h4M14 4h4"/></svg>电磁</button>
+      <button class="tab" data-panel="tabCirc"><svg viewBox="0 0 24 24"><path d="M2 12h5"/><circle cx="9.5" cy="12" r="2.2"/><path d="M11.7 12h4.6"/><path d="M18.5 9v6"/><path d="M16.3 12H22"/></svg>电路</button>
       <button class="tab dev" data-panel="tabDev"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>开发</button>
       <button class="tab" data-panel="tabSet"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置</button>
     </div>
@@ -158,6 +159,16 @@
         <div class="field"><label>电场 E</label><input type="range" id="em_E" min="1000" max="8000" step="100" value="4000"><span class="pval" id="em_E_v">4000</span></div>
                       </div>
       
+      <!-- 电路 / 工程 -->
+      <div class="tab-panel" id="tabCirc">
+        <div class="section-title">电路元件</div>
+        <div class="grid" id="partsCirc"></div>
+        <div class="section-title section-gap">用电状态</div>
+        <div class="pinfo" id="circStatus"></div>
+        <div class="section-title section-gap">怎么接</div>
+        <div class="seg-tip">电池、导线、开关、电灯、闸门的<b>两端就是接线柱</b>，端点相距 16px 以内算接上。电池正负极被同一块铜连起来（回路闭合）才会通电：电灯亮、闸门打开。<br>编辑模式下<b>点一下开关</b>就能开合。</div>
+      </div>
+
       <!-- 开发者模式 -->
       <div class="tab-panel" id="tabDev">
         <div class="section-title dev">开发者模式</div>

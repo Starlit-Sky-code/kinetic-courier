@@ -557,6 +557,7 @@ test('所有装置的卡片预览都能画出来', () => {
     app.eval(`drawPartPreview(PW.ctx, 1.2, '${tp}')`);
   }
   ok(types.includes('rotor') && types.includes('spike') && types.includes('piston'), '新装置没有注册');
+  ok(types.includes('battery') && types.includes('door') && types.includes('lamp'), '电路装置没有注册');
   return `${types.length} 种装置`;
 });
 
@@ -607,6 +608,122 @@ test('开始菜单：开关 / 开始 / 演示画面', () => {
   ok(app.eval('state.menuOpen') === false, 'startFromMenu 没有关闭菜单');
   app.eval('endTutorial(false);closePreview()');
   return '开关 / 演示 / 开始 正常';
+});
+
+
+console.log('\n\x1b[1m== 电路 ==\x1b[0m');
+
+/* 造一条电池 → 导线 → 灯 → 导线 → 电池 的回路 */
+function wireLoop(opts) {
+  const o = opts || {};
+  const list = [
+    { type: 'battery', a: { x: 100, y: 400 }, b: { x: 180, y: 400 }, volt: 9 },
+    { type: 'wire', a: { x: 180, y: 400 }, b: { x: 180, y: 300 } },
+    { type: 'lamp', a: { x: 180, y: 300 }, b: { x: 100, y: 300 } },
+    { type: 'wire', a: { x: 100, y: 300 }, b: { x: 100, y: 400 } },
+  ];
+  if (o.switchAt) list.splice(2, 0, { type: 'switch', a: { x: 180, y: 300 }, b: { x: 140, y: 300 }, closed: !!o.closed },
+    { type: 'lamp', a: { x: 140, y: 300 }, b: { x: 100, y: 300 } });
+  if (o.switchAt) list.splice(3, 1);   // 去掉原来那盏灯，换成 开关 + 灯
+  return list.map((p) => Object.assign({ cost: 10, cd: 0 }, p));
+}
+
+test('电路：闭合回路通电，断开一段就断电', () => {
+  setLevel({ start: { x: 60, y: 470 }, goal: { x: 900, y: 470, r: 20 }, terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }] });
+  app.state.parts = wireLoop();
+  app.eval('updateCircuit(0)');
+  const lamp = app.state.parts.find((p) => p.type === 'lamp');
+  ok(lamp.powered === true, '闭合回路却没通电');
+  /* 拆掉最后一根导线 */
+  app.state.parts.pop();
+  app.eval('updateCircuit(0)');
+  ok(lamp.powered === false, '断开后还在通电');
+  return '通电 / 断电正确';
+});
+
+test('电路：端点 10px 吸附，30px 不吸附', () => {
+  setLevel({ start: { x: 60, y: 470 }, goal: { x: 900, y: 470, r: 20 }, terrain: [] });
+  const mk = (gap) => [
+    { type: 'battery', a: { x: 100, y: 400 }, b: { x: 100, y: 300 }, cost: 10, cd: 0 },
+    { type: 'wire', a: { x: 100, y: 300 + gap }, b: { x: 200, y: 300 + gap }, cost: 10, cd: 0 },
+    { type: 'wire', a: { x: 200, y: 300 + gap }, b: { x: 200, y: 400 }, cost: 10, cd: 0 },
+    { type: 'wire', a: { x: 200, y: 400 }, b: { x: 100, y: 400 }, cost: 10, cd: 0 },
+    { type: 'lamp', a: { x: 150, y: 400 }, b: { x: 175, y: 400 }, cost: 10, cd: 0 },
+  ];
+  app.state.parts = mk(10);
+  app.eval('updateCircuit(0)');
+  ok(app.state.parts[1].powered === true, '10px 间隙应该接上');
+  app.state.parts = mk(30);
+  app.eval('updateCircuit(0)');
+  const lamp = app.state.parts.find((p) => p.type === 'lamp');
+  ok(!lamp.powered, '30px 间隙不该接上');
+  return '吸附半径正确';
+});
+
+test('电路：开关断开时回路不通', () => {
+  setLevel({ start: { x: 60, y: 470 }, goal: { x: 900, y: 470, r: 20 }, terrain: [] });
+  const mk = (closed) => [
+    { type: 'battery', a: { x: 100, y: 400 }, b: { x: 100, y: 300 }, cost: 10, cd: 0 },
+    { type: 'switch', a: { x: 100, y: 300 }, b: { x: 200, y: 300 }, closed, cost: 10, cd: 0 },
+    { type: 'lamp', a: { x: 200, y: 300 }, b: { x: 200, y: 400 }, cost: 10, cd: 0 },
+    { type: 'wire', a: { x: 200, y: 400 }, b: { x: 100, y: 400 }, cost: 10, cd: 0 },
+  ];
+  app.state.parts = mk(true);
+  app.eval('updateCircuit(0)');
+  ok(app.state.parts[2].powered === true, '开关闭合却没通');
+  app.state.parts = mk(false);
+  app.eval('updateCircuit(0)');
+  ok(!app.state.parts[2].powered, '开关断开却通了');
+  return '开关生效';
+});
+
+test('电路：通电的门让路，断电的门挡球', () => {
+  const build = (closed) => {
+    setLevel({ start: { x: 60, y: 470 }, goal: { x: 900, y: 470, r: 20 }, terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }] });
+    app.state.parts = [
+      { type: 'door', a: { x: 300, y: 420 }, b: { x: 300, y: 520 }, cost: 50, cd: 0 },
+      { type: 'battery', a: { x: 120, y: 470 }, b: { x: 200, y: 470 }, cost: 40, cd: 0 },
+      { type: 'switch', a: { x: 200, y: 470 }, b: { x: 260, y: 470 }, closed, cost: 20, cd: 0 },
+      { type: 'wire', a: { x: 260, y: 470 }, b: { x: 300, y: 420 }, cost: 10, cd: 0 },
+      { type: 'wire', a: { x: 300, y: 520 }, b: { x: 120, y: 470 }, cost: 10, cd: 0 },
+    ];
+    app.eval('updateCircuit(0)');
+    app.state.ball.x = 200; app.state.ball.y = 480; app.state.ball.vx = 400; app.state.ball.vy = 0;
+    app.state.mode = 'run';
+    for (let i = 0; i < 120; i++) app.eval('stepSimulation(1/60)');
+    return app.state.ball.x;
+  };
+  const blocked = build(false);
+  const passed = build(true);
+  ok(blocked < 300, `断电时小球穿过了门 x=${blocked.toFixed(0)}`);
+  ok(passed > 300, `通电后小球没过去 x=${passed.toFixed(0)}`);
+  return `断电停在 ${blocked.toFixed(0)} / 通电到 ${passed.toFixed(0)}`;
+});
+
+test('电路：只有回路上的灯会亮', () => {
+  setLevel({ start: { x: 60, y: 470 }, goal: { x: 900, y: 470, r: 20 }, terrain: [] });
+  app.state.parts = [
+    { type: 'battery', a: { x: 100, y: 400 }, b: { x: 180, y: 400 }, cost: 40, cd: 0 },
+    { type: 'wire', a: { x: 180, y: 400 }, b: { x: 180, y: 300 }, cost: 10, cd: 0 },
+    { type: 'lamp', a: { x: 180, y: 300 }, b: { x: 100, y: 300 }, cost: 10, cd: 0 },
+    { type: 'wire', a: { x: 100, y: 300 }, b: { x: 100, y: 400 }, cost: 10, cd: 0 },
+    { type: 'lamp', a: { x: 600, y: 300 }, b: { x: 660, y: 300 }, cost: 10, cd: 0 },
+  ];
+  app.eval('updateCircuit(0)');
+  ok(app.state.parts[2].powered === true, '回路上的灯没亮');
+  ok(!app.state.parts[4].powered, '回路外的灯也亮了');
+  return '点亮判定正确';
+});
+
+test('电路：参考答案能还原电压与开关状态', () => {
+  const a2 = loadApp();
+  a2.eval('loadLevel(9)');          // 第 10 关
+  a2.eval('loadSolution()');
+  const sw = a2.state.parts.find((p) => p.type === 'switch');
+  const bat = a2.state.parts.find((p) => p.type === 'battery');
+  ok(sw && sw.closed === true, '开关状态丢了');
+  ok(bat && bat.volt === 9, '电压丢了');
+  return `V=${bat.volt} 开关=${sw.closed}`;
 });
 
 console.log('\n\x1b[1m== 性能基准 ==\x1b[0m');

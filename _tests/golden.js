@@ -86,6 +86,18 @@ const SCENES = {
       { type: 'efield', a: { x: 600, y: 300 }, b: { x: 700, y: 300 }, extra: { efieldDir: 'attract' } },
     ],
   },
+  'circuit-door': {
+    tol: 6,
+    start: { x: 60, y: 470 }, material: 'plastic',
+    terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],
+    parts: [
+      { type: 'door', a: { x: 320, y: 400 }, b: { x: 320, y: 520 } },
+      { type: 'battery', a: { x: 120, y: 470 }, b: { x: 200, y: 470 } },
+      { type: 'switch', a: { x: 200, y: 470 }, b: { x: 260, y: 470 }, extra: { closed: true } },
+      { type: 'wire', a: { x: 260, y: 470 }, b: { x: 320, y: 400 } },
+      { type: 'wire', a: { x: 320, y: 520 }, b: { x: 120, y: 470 } },
+    ],
+  },
   'mixed-jam': {
     start: { x: 40, y: 300 }, material: 'north', size: 'large',
     terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],

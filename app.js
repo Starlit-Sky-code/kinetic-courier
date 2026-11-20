@@ -67,9 +67,16 @@ const COMPONENTS={
   magnet:{name:'磁铁',cat:'em',mu:.30,e:0,costDiv:6,baseCost:35,color:'#e05a5a',hi:'#f09090',icon:'<path d="M6 4v10a6 6 0 0 0 12 0V4"/><path d="M6 4h4M14 4h4"/>',desc:'N/S 双极'},
   efield:{name:'电场区',cat:'em',mu:.30,e:0,costDiv:5,baseCost:30,color:'#3a80a0',hi:'#70b0cc',icon:'<rect x="3" y="7" width="18" height="10" rx="1"/><path d="M7 12h8M13 9l3 3-3 3"/>',desc:'全场吸引 / 矩形推力'},
   coil:{name:'电磁铁',cat:'em',mu:.30,e:0,costDiv:6,baseCost:45,color:'#b85a9e',hi:'#e090c8',icon:'<path d="M5 6c2 0 2 4 0 4s-2 4 0 4 2 4 0 4"/><path d="M9 6c2 0 2 4 0 4s-2 4 0 4 2 4 0 4"/><path d="M13 6c2 0 2 4 0 4s-2 4 0 4 2 4 0 4"/><path d="M17 12h4"/>',desc:'可开关磁力源'},
+  battery:{name:'电池',cat:'circ',mu:0,e:0,costDiv:900,baseCost:40,color:'#c8892a',hi:'#f0c070',icon:'<rect x="2" y="7" width="16" height="10" rx="2"/><path d="M18 10h4v4h-4"/><path d="M8 12h4"/>',desc:'供电 · 两端接成回路'},
+  wire:{name:'导线',cat:'circ',mu:0,e:0,costDiv:8,baseCost:8,color:'#b0703a',hi:'#e0a870',icon:'<path d="M2 12c4-6 8 6 12 0s6-2 8 0"/>',desc:'把两端接起来'},
+  switch:{name:'开关',cat:'circ',mu:0,e:0,costDiv:900,baseCost:20,color:'#6a7c8e',hi:'#a0b4c4',icon:'<path d="M3 16h5"/><circle cx="8" cy="16" r="2"/><path d="M10 15l7-5"/><circle cx="18" cy="10" r="2"/><path d="M20 10v6"/>',desc:'点一下开/关'},
+  lamp:{name:'电灯',cat:'circ',mu:0,e:0,costDiv:900,baseCost:15,color:'#c8b03a',hi:'#f8e880',icon:'<circle cx="12" cy="10" r="4"/><path d="M9 16h6M10 19h4"/>',desc:'通电就亮'},
+  door:{name:'闸门',cat:'circ',mu:.6,e:0,costDiv:900,baseCost:50,color:'#7a6a5a',hi:'#b0a090',icon:'<rect x="6" y="3" width="12" height="18" rx="1"/><circle cx="15" cy="12" r="1"/>',desc:'通电才打开'},
 };
 const MECH_PARTS=['ramp','spring','belt','bouncy','wall','fan','lever','rotor','spike','piston'];
 const EM_PARTS=['magnet','efield','coil'];
+const CIRC_PARTS=['battery','wire','switch','lamp','door'];
+const CIRC_SNAP=16;          /* 端点吸附半径：小于 16px 视为接上了 */
 
 /* ============ 关卡 ============ */
 const BUILTIN_LEVELS=[
@@ -93,14 +100,14 @@ const BUILTIN_LEVELS=[
      {type:'rotor',motion:'spin',spin:1.1,a:{x:400,y:540},b:{x:400,y:320}},
      {type:'rotor',motion:'spin',spin:-1.1,a:{x:660,y:540},b:{x:660,y:320}},
    ],
-   solution:[]},
+   solution:[{type:'ramp',a:{x:46,y:324},b:{x:305,y:374}},{type:'ramp',a:{x:355,y:457},b:{x:508,y:490}},{type:'belt',a:{x:664,y:471},b:{x:885,y:560}}]},
 
   {name:'第 7 关 · 尖刺深沟',badge:'力学',hint:'沟底全是尖刺，掉下去就重来。想办法从上面跨过去。',
    budget:230,refCost:175,defaultBall:{material:'plastic',size:'medium'},
    start:{x:70,y:280},goal:{x:880,y:412,r:28},
    terrain:[{a:{x:0,y:380},b:{x:230,y:380}},{a:{x:700,y:440},b:{x:960,y:440}},{a:{x:0,y:560},b:{x:960,y:560}}],
    props:[{type:'spike',a:{x:0,y:552},b:{x:960,y:552}}],
-   solution:[]},
+   solution:[{type:'spring',a:{x:55,y:342},b:{x:379,y:345}},{type:'ramp',a:{x:55,y:205},b:{x:254,y:141}},{type:'spring',a:{x:61,y:297},b:{x:257,y:430}}]},
 
   {name:'第 8 关 · 活塞闸门',badge:'力学',hint:'走廊很矮，活塞落下来就过不去——要么掐时间，要么把它撞开。',
    budget:210,refCost:165,defaultBall:{material:'plastic',size:'medium'},
@@ -110,7 +117,7 @@ const BUILTIN_LEVELS=[
      {type:'piston',motion:'slide',amp:50,freq:.6,a:{x:380,y:470},b:{x:520,y:470}},
      {type:'piston',motion:'slide',amp:50,freq:.6,a:{x:660,y:470},b:{x:800,y:470}},
    ],
-   solution:[]},
+   solution:[{type:'bouncy',a:{x:35,y:467},b:{x:221,y:430}},{type:'spring',a:{x:51,y:505},b:{x:159,y:560}}]},
 
   {name:'第 9 关 · 铁磁迷宫',badge:'电磁',hint:'铁磁球会被磁铁拖着走，注意别被拽进尖刺。',
    budget:200,refCost:150,defaultBall:{material:'ferro',size:'medium'},
@@ -122,6 +129,20 @@ const BUILTIN_LEVELS=[
      {type:'magnet',magK:2.4e7,a:{x:700,y:220},b:{x:790,y:220}},
    ],
    solution:[{type:'spring',a:{x:39,y:502},b:{x:253,y:560}}]},
+
+  /* ---- 新关卡：电路 / 工程 ---- */
+  {name:'第 10 关 · 通电闸门',badge:'工程',hint:'闸门挡死走廊，通电能开：电池、开关、导线把门的两极接成回路。',
+   budget:200,refCost:170,defaultBall:{material:'plastic',size:'medium'},
+   start:{x:60,y:400},goal:{x:900,y:470,r:28},friction:.05,
+   terrain:[{a:{x:0,y:430},b:{x:300,y:520}},{a:{x:300,y:520},b:{x:952,y:520}},{a:{x:400,y:330},b:{x:660,y:330}},{a:{x:952,y:380},b:{x:952,y:520}}],
+   props:[{type:'door',a:{x:520,y:360},b:{x:520,y:520}}],
+   solution:[
+     {type:'battery',a:{x:150,y:470},b:{x:230,y:470},volt:9},
+     {type:'switch',a:{x:255,y:470},b:{x:320,y:470},closed:true},
+     {type:'wire',a:{x:230,y:470},b:{x:255,y:470}},
+     {type:'wire',a:{x:320,y:470},b:{x:520,y:360}},
+     {type:'wire',a:{x:520,y:520},b:{x:150,y:470}},
+   ]},
 ];
 
 /* ============ 状态 ============ */
@@ -213,6 +234,8 @@ function loadSolution(){
     if(sp.efieldDir){p.efieldDir=sp.efieldDir;p.efield=sp.efield||state.settings.efield;}
     if(sp.spin!==undefined)setPartMotion(p,'spin',{spin:sp.spin});
     if(sp.amp!==undefined)setPartMotion(p,'slide',{amp:sp.amp,freq:sp.freq||.6});
+    if(sp.volt!==undefined)p.volt=sp.volt;
+    if(sp.closed!==undefined)p.closed=sp.closed;
     state.parts.push(p);
   }
   state.selected=null;refreshProps();syncUI();
@@ -263,7 +286,7 @@ function resetMovingParts(){
 
 /* ============ 物理 ============ */
 /* 不参与线段碰撞的装置类型（查表比 7 次字符串比较快） */
-const NON_SOLID={fan:1,magnet:1,efield:1,coil:1};
+const NON_SOLID={fan:1,magnet:1,efield:1,coil:1,battery:1,wire:1,switch:1,lamp:1};
 
 /* 线段记录：附带 AABB，供碰撞粗筛。整个线段表每帧只构建一次，所有子步共用
    （旧实现每个子步都重建一遍，240 次/秒的数组与对象分配）。 */
@@ -278,12 +301,64 @@ function syncSegBox(s){
   s.minY=a.y<b.y?a.y:b.y;s.maxY=a.y<b.y?b.y:a.y;
   s.vn=(s.ref&&s.ref.svn)||0;
 }
+/* 电路：端点按 CIRC_SNAP 吸附成节点，并查集合并；
+   电池两极落在同一连通块 = 闭合回路。每帧重算，不做增量。 */
+function updateCircuit(dt){
+  const parts=state.parts||[];
+  const nodes=[],parent=[];
+  const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+  const union=(a,b)=>{a=find(a);b=find(b);if(a!==b)parent[b]=a;};
+  const nodeFor=(x,y)=>{
+    for(let i=0;i<nodes.length;i++){const n=nodes[i];
+      if(Math.abs(n.x-x)<=CIRC_SNAP&&Math.abs(n.y-y)<=CIRC_SNAP)return i;}
+    nodes.push({x,y});parent.push(nodes.length-1);return nodes.length-1;
+  };
+  for(const p of parts){
+    /* 电池是电源不是导线：它的两极必须靠外部回路连通，否则自己把自己短接了 */
+    const cond=p.type==='wire'||p.type==='lamp'||p.type==='door'||(p.type==='switch'&&p.closed);
+    if(!cond)continue;
+    union(nodeFor(p.a.x,p.a.y),nodeFor(p.b.x,p.b.y));
+  }
+  const hot=new Set();
+  for(const p of parts){
+    if(p.type!=='battery')continue;
+    if(find(nodeFor(p.a.x,p.a.y))===find(nodeFor(p.b.x,p.b.y)))hot.add(find(nodeFor(p.a.x,p.a.y)));
+  }
+  for(const p of parts){
+    if(p.type==='lamp'||p.type==='door'||p.type==='wire'){
+      p.powered=hot.has(find(nodeFor(p.a.x,p.a.y)));
+    }
+  }
+  refreshCircStatus();
+  /* 门的开合与灯的亮度是有方向的补间：开门快、关门慢一点，读起来才像机械 */
+  const k=dt>0?1-Math.exp(-9*dt):1;
+  for(const p of parts){
+    if(p.type==='door'){const t=p.powered?1:0;p.openT=(p.openT===undefined?t:p.openT)+(t-(p.openT===undefined?t:p.openT))*k;}
+    if(p.type==='lamp'){const t=p.powered?1:0;p.litT=(p.litT===undefined?t:p.litT)+(t-(p.litT===undefined?t:p.litT))*k;}
+  }
+}
+let _circTxt='';
+function refreshCircStatus(){
+  const box=document.getElementById('circStatus');if(!box)return;
+  const parts=state.parts||[];
+  const nB=parts.filter(p=>p.type==='battery').length;
+  const wires=parts.filter(p=>p.type==='wire');
+  const onW=wires.filter(p=>p.powered).length;
+  const doors=parts.filter(p=>p.type==='door');
+  const openD=doors.filter(p=>p.powered).length;
+  const txt='<div><span class="k">电池</span><span class="v">'+nB+'</span></div>'+
+    '<div><span class="k">导线通电</span><span class="v">'+onW+'/'+wires.length+'</span></div>'+
+    '<div><span class="k">闸门</span><span class="'+(openD?'ok':'warn')+'">'+(doors.length?openD+'/'+doors.length+' 开':'—')+'</span></div>';
+  if(txt!==_circTxt){_circTxt=txt;box.innerHTML=txt;}
+}
 function getSegments(){
   const lv=currentLevel(),out=[],parts=state.parts,st=state.settings;
-  for(let i=0;i<lv.terrain.length;i++){const t=lv.terrain[i];out.push(segRecord(t.a,t.b,'solid',null,.30,0,0,0));}
+  const tmu=lv.friction!==undefined?lv.friction:.30;
+  for(let i=0;i<lv.terrain.length;i++){const t=lv.terrain[i];out.push(segRecord(t.a,t.b,'solid',null,tmu,0,0,0));}
   for(let i=0;i<parts.length;i++){
     const p=parts[i];
     if(NON_SOLID[p.type])continue;
+    if(p.type==='door'&&p.powered)continue;      /* 通电的门让开 */
     const def=COMPONENTS[p.type];
     out.push(segRecord(p.a,p.b,p.type,p,def?def.mu:.3,def?def.e:0,p.k||st.springK,p.speed||st.beltSpeed));
   }
@@ -436,6 +511,7 @@ function physicsStep(dt,segs){
   }else if(ball.trail.length)ball.trail.length=0;
 }
 
+let _circLast=0;
 let _toastTimer=0;
 function toast(msg,ms){
   const el=$('alertToast');if(!el)return;
@@ -712,6 +788,11 @@ function drawPart(p,isSel){
   if(p.type==='rotor')return drawRotor(p,isSel);
   if(p.type==='spike')return drawSpike(p,isSel);
   if(p.type==='piston')return drawPiston(p,isSel);
+  if(p.type==='battery')return drawBattery(p,isSel);
+  if(p.type==='wire')return drawWire(p,isSel);
+  if(p.type==='switch')return drawSwitch(p,isSel);
+  if(p.type==='lamp')return drawLamp(p,isSel);
+  if(p.type==='door')return drawDoor(p,isSel);
   if(p.type==='spring')return drawSpring(p,isSel);
   if(p.type==='fan')return drawFan(p,isSel);
   const col=def.color,hi=def.hi;ctx.lineCap='round';
@@ -995,6 +1076,117 @@ function drawPiston(p,isSel){
   drawLabel(cx+nx*34,cy+ny*34,'活塞 A='+(p.amp||40),col);
 }
 
+/* ============ 电路元件的绘制 ============ */
+function segFrame(p){
+  const dx=p.b.x-p.a.x,dy=p.b.y-p.a.y,L=Math.hypot(dx,dy)||1;
+  return {dx,dy,L,ux:dx/L,uy:dy/L,nx:-dy/L,ny:dx/L,mx:(p.a.x+p.b.x)/2,my:(p.a.y+p.b.y)/2};
+}
+function drawBattery(p,isSel){
+  const f=segFrame(p),W=46,H=22;
+  ctx.save();ctx.translate(f.mx,f.my);ctx.rotate(Math.atan2(f.uy,f.ux));
+  ctx.shadowColor='rgba(163,177,198,.7)';ctx.shadowBlur=7;ctx.shadowOffsetY=4;
+  ctx.fillStyle='#c8892a';roundRectPath(-W/2,-H/2,W,H,6);ctx.fill();
+  ctx.shadowColor='transparent';ctx.shadowOffsetY=0;
+  ctx.fillStyle='#f0c070';roundRectPath(-W/2+3.5,-H/2+3.5,W-7,6,3);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.95)';ctx.font='bold 13px '+bodyFont();
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('+',-W/2+10,1);ctx.fillText('−',W/2-10,1);
+  /* 电量条：电压越高越满 */
+  const v=Math.max(0,Math.min(1,((p.volt||9)-3)/21));
+  ctx.fillStyle='rgba(255,255,255,.35)';roundRectPath(-W/2+7,H/2-9,(W-14),4,2);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.9)';roundRectPath(-W/2+7,H/2-9,(W-14)*v,4,2);ctx.fill();
+  ctx.restore();
+  if(isSel)drawHandles(p);
+  drawLabel(f.mx,f.my-24,'V='+(p.volt||9)+'V','#c8892a');
+}
+function drawWire(p,isSel){
+  const f=segFrame(p);
+  ctx.save();ctx.lineCap='round';
+  ctx.strokeStyle='rgba(163,177,198,.6)';ctx.lineWidth=6;
+  ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();
+  ctx.strokeStyle=p.powered?'#d08a3a':'#9a6531';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();
+  if(p.powered&&!REDUCE_MOTION.matches){
+    /* 通电时电子沿导线流动：方向 = 电池正极 → 回路 */
+    const ph=(performance.now()/1000)*.9,n=Math.max(2,Math.floor(f.L/34));
+    ctx.fillStyle='rgba(255,236,180,.95)';
+    for(let i=0;i<n;i++){const t=((i/n)+ph)%1;
+      ctx.beginPath();ctx.arc(p.a.x+f.dx*t,p.a.y+f.dy*t,2.2,0,Math.PI*2);ctx.fill();}
+  }
+  ctx.restore();
+  if(isSel)drawHandles(p);
+}
+function drawSwitch(p,isSel){
+  const f=segFrame(p),closed=!!p.closed;
+  const armLen=f.L*.62;
+  ctx.save();ctx.lineCap='round';
+  /* 底座 */
+  ctx.strokeStyle='#6a7c8e';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.a.x+f.ux*6,p.a.y+f.uy*6);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(p.b.x-f.ux*6,p.b.y-f.uy*6);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();
+  for(const e of [p.a,p.b]){ctx.beginPath();ctx.arc(e.x,e.y,3.4,0,Math.PI*2);ctx.fillStyle='#cfe0ea';ctx.fill();ctx.strokeStyle='#6a7c8e';ctx.lineWidth=1.5;ctx.stroke();}
+  /* 刀闸：闭合贴轴，断开抬起 42° */
+  const ang=Math.atan2(f.uy,f.ux)+(closed?0:-0.73);
+  const bx=p.a.x+f.ux*6,by=p.a.y+f.uy*6;
+  ctx.strokeStyle=closed?'#3a8a5c':'#8a6a4a';ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+Math.cos(ang)*armLen,by+Math.sin(ang)*armLen);ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+Math.cos(ang)*armLen,by+Math.sin(ang)*armLen);ctx.stroke();
+  ctx.restore();
+  if(isSel)drawHandles(p);
+  drawLabel(f.mx,f.my-24,closed?'闭合':'断开',closed?'#3a8a5c':'#8a6a4a');
+}
+function drawLamp(p,isSel){
+  const f=segFrame(p),lit=p.litT||0,R=11;
+  if(lit>0.01){
+    const g=ctx.createRadialGradient(f.mx,f.my,0,f.mx,f.my,R*4.2);
+    g.addColorStop(0,'rgba(255,232,120,'+(0.55*lit).toFixed(3)+')');
+    g.addColorStop(1,'rgba(255,232,120,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(f.mx,f.my,R*4.2,0,Math.PI*2);ctx.fill();
+  }
+  ctx.save();
+  ctx.beginPath();ctx.arc(f.mx,f.my,R,0,Math.PI*2);
+  ctx.fillStyle=lit>0.5?'#f8e07a':'#cfd2c4';ctx.fill();
+  ctx.strokeStyle='rgba(122,134,150,.8)';ctx.lineWidth=1.6;ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.arc(f.mx-3,f.my-3,R*.42,0,Math.PI*2);ctx.stroke();
+  /* 灯座 */
+  ctx.strokeStyle='#7a8698';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(f.mx,f.my+R);ctx.lineTo(f.mx,f.my+R+6);ctx.stroke();
+  ctx.restore();
+  if(isSel)drawHandles(p);
+}
+function drawDoor(p,isSel){
+  const f=segFrame(p),open=p.openT||0;
+  const half=f.L/2;
+  ctx.save();
+  /* 门框 */
+  ctx.strokeStyle='rgba(122,106,90,.55)';ctx.lineWidth=8;
+  for(const e of [p.a,p.b]){
+    const s=e===p.a?1:-1;
+    ctx.beginPath();ctx.moveTo(e.x-f.nx*13,e.y-f.ny*13);ctx.lineTo(e.x+f.nx*13,e.y+f.ny*13);ctx.stroke();
+  }
+  /* 两扇门板：通电时沿轴向收回 */
+  const slide=open*half*0.92;
+  for(const sgn of [1,-1]){
+    const cx=f.mx+f.ux*half*0.5*sgn*(1-slide/half*0.5)-f.ux*slide*sgn*0;
+    const w=half*(1-open);
+    if(w<2)continue;
+    const px=f.mx+sgn*(f.ux*(slide)+f.ux*w/2),py=f.my+sgn*(f.uy*(slide)+f.uy*w/2);
+    ctx.strokeStyle=sgn>0?'#8a7a68':'#7a6a5a';ctx.lineWidth=13;ctx.lineCap='butt';
+    ctx.beginPath();ctx.moveTo(px-f.ux*w/2,py-f.uy*w/2);ctx.lineTo(px+f.ux*w/2,py+f.uy*w/2);ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.32)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(px-f.ux*w/2-f.nx*4,py-f.uy*w/2-f.ny*4);ctx.lineTo(px+f.ux*w/2-f.nx*4,py+f.uy*w/2-f.ny*4);ctx.stroke();
+  }
+  /* 指示灯 */
+  const lit=p.powered?1:0;
+  ctx.beginPath();ctx.arc(f.mx+f.nx*20,f.my+f.ny*20,4,0,Math.PI*2);
+  ctx.fillStyle=lit?'#3a8a5c':'#b04a4a';ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1.2;ctx.stroke();
+  ctx.restore();
+  if(isSel)drawHandles(p);
+}
+
 /* ============ 力可视化 ============ */
 function drawMagnetForceLines(){
   if(!state.running&&state.mode!=='run')return;if(!state.settings.showForces)return;if(state.ball.mag===0)return;
@@ -1174,6 +1366,9 @@ function drawEditOverlay(){
 
 /* ============ 主循环 ============ */
 function render(){
+  const now=performance.now();
+  const cdt=_circLast?Math.min(.05,(now-_circLast)/1000):0;_circLast=now;
+  updateCircuit(cdt);
   resetLabelBoxes();
   const sh=shakeOffset(_perfNow());
   ctx.save();if(sh)ctx.translate(sh.x,sh.y);
@@ -1192,6 +1387,7 @@ function stepSimulation(frameDt){
   state.acc+=dt;
   const cap=MAX_FRAME_SIM*MAX_TIME_SCALE;
   if(state.acc>cap)state.acc=cap;
+  updateCircuit(0);
   const segs=getSegments(),g=currentLevel().goal,ball=state.ball;
   let steps=0;
   while(state.acc>=DT&&steps<MAX_SUBSTEP){
@@ -1238,6 +1434,7 @@ cv.addEventListener('pointerdown',e=>{
   const p=hitPart(pt);
   if(p){
     if(p.type==='coil'&&state.selected===p){p.active=!p.active;return;}
+    if(p.type==='switch'&&state.selected===p){p.closed=!p.closed;updateCircuit(1);refreshProps();return;}
     state.selected=p;
     state.dragPart={part:p,offsetAX:p.a.x-pt.x,offsetAY:p.a.y-pt.y,offsetBX:p.b.x-pt.x,offsetBY:p.b.y-pt.y};
     refreshProps();return;
@@ -1396,8 +1593,8 @@ function refreshEMStatus(){
   $('emStatus').innerHTML=magLine+eLine;
 }
 function buildPartsGrid(){
-  const mech=$('partsMech'),em=$('partsEM');
-  mech.innerHTML='';em.innerHTML='';
+  const mech=$('partsMech'),em=$('partsEM'),circ=$('partsCirc');
+  mech.innerHTML='';em.innerHTML='';if(circ)circ.innerHTML='';
   function makeBtn(type,cls){
     const def=COMPONENTS[type];const btn=document.createElement('button');
     btn.className='card '+(cls||'')+(type===state.tool?' on':'');btn.dataset.type=type;
@@ -1417,6 +1614,7 @@ function buildPartsGrid(){
   }
   MECH_PARTS.forEach(t=>mech.appendChild(makeBtn(t,'')));
   EM_PARTS.forEach(t=>em.appendChild(makeBtn(t,'mag')));
+  if(circ)CIRC_PARTS.forEach(t=>circ.appendChild(makeBtn(t,'dev')));
 }
 $('btnToggleForce').addEventListener('click',()=>{state.settings.showForces=!state.settings.showForces;$('btnToggleForce').classList.toggle('on',state.settings.showForces);});
 $('btnToggleField').addEventListener('click',()=>{state.settings.showField=!state.settings.showField;$('btnToggleField').classList.toggle('on',state.settings.showField);});
@@ -1501,6 +1699,19 @@ function refreshProps(){
     html+=`<div class="field"><label>频率</label><input type="range" id="p_freq" min="0.2" max="1.5" step="0.1" value="${fq}"><span class="pval" id="p_freq_v">${fq.toFixed(1)}</span></div>`;
   }else if(p.type==='spike'){
     html+=`<div class="formula-box"><div class="eq">⚠ 尖刺</div><div class="ex">小球碰到即判定失败，本次尝试作废。<br>用来封住捷径，逼玩家另找出路。</div></div>`;
+  }else if(p.type==='battery'){
+    const v=p.volt||9;
+    html+=`<div class="formula-box"><div class="eq">电动势 V</div><div class="ex">两端是正负极，接成闭合回路才供电</div></div>`;
+    html+=`<div class="field"><label>电压</label><input type="range" id="p_volt" min="3" max="24" step="1" value="${v}"><span class="pval" id="p_volt_v">${v}V</span></div>`;
+  }else if(p.type==='switch'){
+    html+=`<div class="formula-box"><div class="eq">${p.closed?'闭合':'断开'}</div><div class="ex">画布上点一下也能切换</div></div>`;
+    html+=`<button class="full ${p.closed?'primary':''}" id="p_sw">${p.closed?'断开开关':'闭合开关'}</button>`;
+  }else if(p.type==='lamp'){
+    html+=`<div class="formula-box"><div class="eq">${p.powered?'💡 亮着':'不亮'}</div><div class="ex">接在回路里就会亮</div></div>`;
+  }else if(p.type==='door'){
+    html+=`<div class="formula-box"><div class="eq">${p.powered?'🔓 已打开':'🔒 关闭'}</div><div class="ex">两端接成回路才会打开</div></div>`;
+  }else if(p.type==='wire'){
+    html+=`<div class="formula-box"><div class="eq">${p.powered?'有电':'没电'}</div><div class="ex">铜线：把两个接线柱连起来</div></div>`;
   }
   html+=`<button class="full danger" id="p_delete" style="margin-top:8px">删除</button>`;
   content.innerHTML=html;
@@ -1514,6 +1725,8 @@ function refreshProps(){
   bind('p_spin','spin','p_spin_v',v=>v.toFixed(1));
   bind('p_amp','amp','p_amp_v');
   bind('p_freq','freq','p_freq_v',v=>v.toFixed(1));
+  bind('p_volt','volt','p_volt_v',v=>v+'V');
+  const sw=$('p_sw');if(sw)sw.addEventListener('click',()=>{p.closed=!p.closed;updateCircuit(1);refreshProps();});
   const tg=$('p_toggle');if(tg)tg.addEventListener('click',()=>{p.active=!p.active;refreshProps();});
   content.querySelectorAll('[data-dir]').forEach(btn=>{btn.addEventListener('click',()=>{p.efieldDir=btn.dataset.dir;refreshProps();});});
   const del=$('p_delete');if(del)del.addEventListener('click',()=>{if(state.mode!=='edit')return;pushUndo();state.parts=state.parts.filter(x=>x!==p);state.selected=null;refreshProps();syncUI();});

@@ -21,12 +21,27 @@ function costOf(type, a, b) {
 }
 
 function candidate() {
-  const type = pick(['ramp', 'ramp', 'ramp', 'ramp', 'bouncy', 'spring', 'belt', 'fan', 'wall']);
+  const lv = app.currentLevel();
+  const emAllowed = ['north', 'south', 'ferro', 'positive', 'negative'].includes((lv.defaultBall || {}).material);
+  /* 电磁关（球带磁性或电荷）才把磁铁/电场/电磁铁放进候选，否则纯属浪费搜索预算 */
+  const pool = emAllowed
+    ? ['magnet', 'magnet', 'efield', 'coil', 'ramp', 'ramp', 'spring', 'belt', 'fan', 'bouncy']
+    : ['ramp', 'ramp', 'ramp', 'ramp', 'bouncy', 'spring', 'belt', 'fan', 'wall'];
+  const type = pick(pool);
   const ax = rr(30, 780), ay = rr(120, 540);
   if (type === 'fan') {
     const len = rr(80, 300), ang = rr(-0.5, 0.5);
     const b = { x: ax + Math.cos(ang) * len, y: ay + Math.sin(ang) * len };
     return { type, a: { x: ax, y: ay }, b };
+  }
+  if (type === 'efield') {
+    const len = rr(60, 200), ang = rr(-1.2, 1.2);
+    return { type, dir: pick(['attract', 'attract', 'push']), a: { x: ax, y: ay },
+             b: { x: ax + Math.cos(ang) * len, y: ay + Math.sin(ang) * len } };
+  }
+  if (type === 'magnet' || type === 'coil') {
+    const len = rr(60, 170), ang = rr(-0.6, 0.6);
+    return { type, a: { x: ax, y: ay }, b: { x: ax + Math.cos(ang) * len, y: ay + Math.sin(ang) * len } };
   }
   const len = rr(90, 330);
   const ang = rr(-0.35, 0.75);          // 多为向右下
@@ -60,6 +75,9 @@ function evalParts(list) {
     if (c.type === 'spring') p.k = app.state.settings.springK;
     if (c.type === 'belt') p.speed = app.state.settings.beltSpeed;
     if (c.type === 'fan') p.fanPower = app.state.settings.fanPower;
+    if (c.type === 'magnet') p.magK = app.state.settings.magK;
+    if (c.type === 'coil') p.active = true;
+    if (c.type === 'efield') { p.efieldDir = c.dir || 'attract'; p.efield = app.state.settings.efield; }
     cost += p.cost;
     app.state.parts.push(p);
   }
