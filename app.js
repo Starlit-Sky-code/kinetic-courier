@@ -2745,17 +2745,49 @@ function learnExit(){
   document.querySelectorAll('.ms').forEach(b=>b.classList.toggle('on',b.dataset.mode==='play'));
   loadLevel(state.li);
 }
-/* 题目文本 → 匹配最接近的内置题目 */
+/* 模型生成的题目：缓存到本地，下次打开还在 */
+const LEARN_CUSTOM_KEY='kc_learn_custom_v1';
+function loadLearnCustom(){
+  try{
+    const arr=JSON.parse(localStorage.getItem(LEARN_CUSTOM_KEY)||'[]');
+    if(Array.isArray(arr))for(const p of arr)if(p&&p.level&&p.steps&&p.steps.length)LEARN_PROBLEMS.push(p);
+  }catch(e){}
+}
+function importLearnProblem(obj){
+  if(!obj||!obj.level||!Array.isArray(obj.steps)||!obj.steps.length){toast('JSON 里缺少 level / steps');return false;}
+  obj.id=obj.id||'custom_'+Date.now();
+  obj.tag=obj.tag||'力学';
+  obj.title=obj.title||'导入的题目';
+  obj.prompt=obj.prompt||'';
+  obj.given=Array.isArray(obj.given)?obj.given:[];
+  obj.answer=obj.answer||'';
+  obj.demo=obj.demo&&obj.demo.sec?obj.demo:{sec:Math.max(3,(obj.steps[obj.steps.length-1].t||2)+0.6)};
+  LEARN_PROBLEMS.push(obj);
+  try{
+    const saved=JSON.parse(localStorage.getItem(LEARN_CUSTOM_KEY)||'[]');
+    saved.push(obj);localStorage.setItem(LEARN_CUSTOM_KEY,JSON.stringify(saved));
+  }catch(e){}
+  learnSelect(LEARN_PROBLEMS.length-1);
+  toast('已导入：'+obj.title);
+  return true;
+}
+/* 输入框：整段 JSON 就当作模型生成的题目导入，否则走关键词匹配 */
 function learnMatch(){
   const raw=($('lpInput').value||'').trim();
   if(!raw){toast('先把题目粘到下面的输入框里');return;}
+  if(raw.charAt(0)==='{'){
+    try{ if(importLearnProblem(JSON.parse(raw)))return; }catch(e){toast('JSON 解析失败：'+e.message);return;}
+  }
   let best=-1,bestScore=0;
   LEARN_PROBLEMS.forEach((p,i)=>{
     let sc=0;
     for(const k of p.keywords)if(raw.includes(k))sc++;
     if(sc>bestScore){bestScore=sc;best=i;}
   });
-  if(best<0){toast('没认出题型，先看看左边几道内置例题');return;}
+  if(best<0||bestScore<2){
+    toast('只对上 '+bestScore+' 个关键词，不敢乱猜 —— 建议让模型生成题目 JSON 再粘过来');
+    return;
+  }
   learnSelect(best);
   toast('已匹配到：'+LEARN_PROBLEMS[best].title);
 }
