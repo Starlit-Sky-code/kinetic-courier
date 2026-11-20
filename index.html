@@ -92,7 +92,7 @@
       <button class="dash-item" data-metric="ek" title="点击查看动能曲线"><span class="k">动能 Ek</span><span class="v" id="d_ek">—</span><i class="dash-tip">曲线</i></button>
       <button class="dash-item" data-metric="n" title="点击查看支持力曲线"><span class="k">支持力 N</span><span class="v" id="d_n">—</span><i class="dash-tip">曲线</i></button>
       <button class="dash-item highlight" data-metric="em" title="点击查看电场力 / 磁场力曲线"><span class="k">F电 / F磁</span><span class="v"><span id="d_fe">—</span> / <span id="d_fm">—</span></span><i class="dash-tip">曲线</i></button>
-      <button class="dash-item highlight" data-metric="gf" title="点击查看引力 / 摩擦力曲线"><span class="k">F引 / 摩擦</span><span class="v"><span id="d_fg">—</span> / <span id="d_f">—</span></span><i class="dash-tip">曲线</i></button>
+      <button class="dash-item" data-metric="gf" title="点击查看摩擦力曲线"><span class="k">摩擦 f</span><span class="v"><span id="d_f">—</span></span><i class="dash-tip">曲线</i></button>
     </div>
 
     <!-- 实时曲线（点看板卡片展开） -->
@@ -111,7 +111,7 @@
     <div class="legend" id="legend">
       <span class="lg"><b style="color:#3a9858">v 速度</b></span>
       <span class="lg"><b style="color:#d84848">mg 重力</b><b style="color:#3a70c8">N 支持力</b><b style="color:#c08018">f 摩擦</b><b style="color:#c04878">F弹</b></span>
-      <span class="lg"><b style="color:#3a80a0">F电</b><b style="color:#b85a9e">F磁</b><b style="color:#7a5aa8">F引</b><b style="color:#3a8a6a">F风</b></span>
+      <span class="lg"><b style="color:#3a80a0">F电</b><b style="color:#b85a9e">F磁</b><b style="color:#3a8a6a">F风</b></span>
     </div>
   </div>
 
@@ -150,16 +150,13 @@
       <div class="tab-panel" id="tabEM">
         <div class="section-title em">电磁装置</div>
         <div class="grid" id="partsEM"></div>
-        <div class="section-title em section-gap">特殊道具</div>
-        <div class="grid" id="partsSpecial"></div>
+                <div class="grid" id="partsSpecial"></div>
         <div class="section-title em section-gap">当前状态</div>
         <div class="pinfo" id="emStatus"></div>
         <div class="section-title em section-gap">场强设置</div>
         <div class="field"><label>磁力 k</label><input type="range" id="em_magK" min="5000000" max="60000000" step="1000000" value="20000000"><span class="pval" id="em_magK_v">20M</span></div>
         <div class="field"><label>电场 E</label><input type="range" id="em_E" min="1000" max="8000" step="100" value="4000"><span class="pval" id="em_E_v">4000</span></div>
-        <div class="field"><label>引力 G</label><input type="range" id="em_gravK" min="2000" max="30000" step="500" value="8000"><span class="pval" id="em_gravK_v">8k</span></div>
-        <div class="field"><label>加速 F</label><input type="range" id="em_boost" min="400" max="3000" step="100" value="1500"><span class="pval" id="em_boost_v">1500</span></div>
-      </div>
+                      </div>
       
       <!-- 开发者模式 -->
       <div class="tab-panel" id="tabDev">

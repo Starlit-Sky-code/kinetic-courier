@@ -74,18 +74,15 @@ const SCENES = {
     parts: [
       { type: 'magnet', a: { x: 300, y: 300 }, b: { x: 380, y: 300 } },
       { type: 'coil', a: { x: 520, y: 330 }, b: { x: 600, y: 330 }, extra: { active: true } },
-      { type: 'gravity', a: { x: 700, y: 260 }, b: { x: 740, y: 260 } },
       { type: 'fan', a: { x: 420, y: 470 }, b: { x: 560, y: 470 } },
     ],
   },
-  'efield-portal': {
+  'efield-mix': {
     tol: 20,
     start: { x: 60, y: 520 }, material: 'positive',
     terrain: [{ a: { x: 0, y: 580 }, b: { x: 960, y: 580 } }],
     parts: [
       { type: 'efield', a: { x: 300, y: 400 }, b: { x: 420, y: 400 }, extra: { efieldDir: 'push' } },
-      { type: 'portal', a: { x: 500, y: 480 }, b: { x: 800, y: 200 } },
-      { type: 'booster', a: { x: 820, y: 240 }, b: { x: 940, y: 300 } },
       { type: 'efield', a: { x: 600, y: 300 }, b: { x: 700, y: 300 }, extra: { efieldDir: 'attract' } },
     ],
   },
@@ -99,8 +96,6 @@ const SCENES = {
       { type: 'wall', a: { x: 430, y: 300 }, b: { x: 430, y: 470 } },
       { type: 'magnet', a: { x: 470, y: 350 }, b: { x: 470, y: 420 } },
       { type: 'fan', a: { x: 520, y: 500 }, b: { x: 640, y: 500 } },
-      { type: 'booster', a: { x: 560, y: 320 }, b: { x: 680, y: 340 } },
-      { type: 'gravity', a: { x: 700, y: 380 }, b: { x: 720, y: 380 } },
       { type: 'lever', a: { x: 760, y: 480 }, b: { x: 900, y: 480 } },
     ],
   },

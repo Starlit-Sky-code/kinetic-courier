@@ -135,6 +135,7 @@ inject = """
       try{ state.menuOpen=false; drawMenuHero(+(q.get('hmenusec')||2400)); }catch(e){}
     }
     if(q.get('about')){ try{ $('smAbout').classList.add('show'); }catch(e){} }
+    if(q.get('pv')){ try{ openPreview(q.get('pv'), document.querySelector('.dashboard')); }catch(e){ console.error('pv',e); } }
     if(q.get('modal')){ try{ showModal(2,120,4.5,{cost:110,time:4.2}); }catch(e){} }
   });
 })();

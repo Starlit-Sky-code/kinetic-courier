@@ -21,9 +21,9 @@ function costOf(type, a, b) {
 }
 
 function candidate() {
-  const type = pick(['ramp', 'ramp', 'ramp', 'ramp', 'bouncy', 'spring', 'belt', 'booster', 'wall']);
+  const type = pick(['ramp', 'ramp', 'ramp', 'ramp', 'bouncy', 'spring', 'belt', 'fan', 'wall']);
   const ax = rr(30, 780), ay = rr(120, 540);
-  if (type === 'booster') {
+  if (type === 'fan') {
     const len = rr(80, 300), ang = rr(-0.5, 0.5);
     const b = { x: ax + Math.cos(ang) * len, y: ay + Math.sin(ang) * len };
     return { type, a: { x: ax, y: ay }, b };
@@ -59,7 +59,7 @@ function evalParts(list) {
     const p = { type: c.type, a: { ...c.a }, b: { ...c.b }, cost: costOf(c.type, c.a, c.b), cd: 0 };
     if (c.type === 'spring') p.k = app.state.settings.springK;
     if (c.type === 'belt') p.speed = app.state.settings.beltSpeed;
-    if (c.type === 'booster') p.boostPower = app.state.settings.boostPower;
+    if (c.type === 'fan') p.fanPower = app.state.settings.fanPower;
     cost += p.cost;
     app.state.parts.push(p);
   }
