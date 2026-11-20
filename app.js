@@ -1170,7 +1170,7 @@ function drawDoor(p,isSel){
   const slide=open*half*0.92;
   for(const sgn of [1,-1]){
     const cx=f.mx+f.ux*half*0.5*sgn*(1-slide/half*0.5)-f.ux*slide*sgn*0;
-    const w=half*(1-open);
+    const w=half*(1-open*0.86);   /* 全开也留一截，玩家仍能看见门框在哪 */
     if(w<2)continue;
     const px=f.mx+sgn*(f.ux*(slide)+f.ux*w/2),py=f.my+sgn*(f.uy*(slide)+f.uy*w/2);
     ctx.strokeStyle=sgn>0?'#8a7a68':'#7a6a5a';ctx.lineWidth=13;ctx.lineCap='butt';
