@@ -2728,6 +2728,7 @@ async function aiSend(){
   const img=AI.image;aiClearImage();          /* 图片立刻释放，不等结果 */
   /* 视觉模型没有 reasoning 流，就先不建 Thought Line，免得只剩一个空的折叠头 */
   let tl=null;
+  let serverLevel=null;
   const answer=document.createElement('div');answer.className='ai-text';
   box.appendChild(answer);
 
@@ -2758,6 +2759,8 @@ async function aiSend(){
                 if(tl)tl.reasoning(pl.text);
               }
               else if(ev==='answer')answer.textContent+=pl.text;
+              else if(ev==='answer_final')answer.textContent=pl.text;
+              else if(ev==='level')serverLevel=pl.level;
               else if(ev==='error')answer.textContent='（模型报错：'+pl.message+'）';
             }
           }
@@ -2770,9 +2773,9 @@ async function aiSend(){
     if(tl)tl.finish();
     if(wait.parentNode)wait.remove();
     if(!answer.textContent||!answer.textContent.trim())answer.textContent='（模型没有返回内容）';
-    /* 先抠 JSON 再渲染 —— 渲染会把 ``` 代码块吃掉 */
+    /* 优先用服务端校验过的关卡；没有就退回本地解析 */
     const raw=answer.textContent||'';
-    const found=aiExtractLevel(raw);
+    const found=serverLevel?{level:serverLevel,raw:''}:aiExtractLevel(raw);
     answer.innerHTML=aiFormat(found?raw.replace(found.raw,''):raw);
     if(found&&aiBuildLevel(found.level)){
       const tag=document.createElement('div');

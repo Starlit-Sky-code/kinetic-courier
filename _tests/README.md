@@ -38,4 +38,5 @@ _tests/shot.sh ui "?scene=rest" 1920x1080      # 无头 Firefox 截图（需要 
 
 ```bash
 NODE_OPTIONS= node _tests/physics.test.js
+NODE_OPTIONS= node _tests/levelkit.test.mjs   # 关卡自愈与校验
 ```

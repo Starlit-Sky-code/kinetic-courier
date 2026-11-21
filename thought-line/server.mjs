@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from './levelkit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8899);
@@ -26,6 +27,43 @@ function cred(name) {
   return '';
 }
 const apiKey = () => cred('DEEPSEEK_API_KEY');
+
+function extractLevelJson(text) {
+  const re = /```(?:json)?\s*([\s\S]*?)```/g;
+  const hits = [...String(text || '').matchAll(re)];
+  for (let i = hits.length - 1; i >= 0; i--) {
+    try {
+      const o = JSON.parse(hits[i][1]);
+      if (o && (o.terrain || o.props)) return { level: o, raw: hits[i][0] };
+    } catch {}
+  }
+  return null;
+}
+
+/** 场景跑不通时，把具体问题回喂给模型，请它只输出修正后的 JSON */
+async function askForFix({ prompt, key, endpoint, model, answerText, issues }) {
+  try {
+    const r = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        stream: false,
+        messages: [
+          { role: 'user', content: prompt },
+          { role: 'assistant', content: String(answerText).slice(-4000) },
+          { role: 'user', content: `上面返回的关卡 JSON 有以下问题：${issues.join('；')}。` +
+            '请只输出修正后的 ```json 代码块，坐标必须完整落在 0-960 × 0-600 内，' +
+            '必须有横贯底部的平台，小球起点要在平台上方的空中。' },
+        ],
+      }),
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const text = j.choices?.[0]?.message?.content || '';
+    return extractLevelJson(text)?.level || null;
+  } catch { return null; }
+}
 
 function sse(res, event, data) {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -82,6 +120,7 @@ async function ask(req, res) {
     const reader = r.body.getReader();
     const dec = new TextDecoder();
     let buf = '';
+    let answerText = '';
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -97,8 +136,22 @@ async function ask(req, res) {
         try { json = JSON.parse(payload); } catch { continue; }
         const d = json.choices?.[0]?.delta || {};
         if (d.reasoning_content) sse(res, 'reasoning', { text: d.reasoning_content });
-        if (d.content) sse(res, 'answer', { text: d.content });
+        if (d.content) { answerText += d.content; sse(res, 'answer', { text: d.content }); }
       }
+    }
+    /* ---- 关卡校验：解析 → 自愈 → 试跑 → 不合格再问一次 ---- */
+    const found = extractLevelJson(answerText);
+    let report = null;
+    if (found) {
+      let result = check(found);
+      if (!result.ok) {
+        const fixed = await askForFix({ prompt, key, endpoint, model, answerText, issues: result.issues });
+        const again = fixed ? check(fixed) : null;
+        if (again) { result = again; answerText = answerText.replace(found.raw, '').trim() + '\n\n（已按建议修正场景 JSON）'; }
+      }
+      report = { ok: result.ok, issues: result.issues, warnings: result.warnings, sim: result.sim };
+      sse(res, 'level', { level: result.level, report });
+      sse(res, 'answer_final', { text: answerText });
     }
     sse(res, 'done', {});
   } catch (e) {
