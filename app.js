@@ -2798,7 +2798,7 @@ async function aiSend(){
     const raw=answer.textContent||'';
     const found=serverLevel?{level:serverLevel,raw:''}:aiExtractLevel(raw);
     answer.innerHTML=aiFormat(found?raw.replace(found.raw,''):raw);
-    if(serverEmpty){
+    if(serverEmpty&&!(found&&found.level&&(found.level.props||[]).length)){
       const tip=document.createElement('div');
       tip.className='ai-build ai-build--none';
       tip.textContent='这道题没有可演示的运动场景（多半是静力学），左边只画了地面';
