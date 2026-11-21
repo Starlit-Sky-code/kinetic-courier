@@ -2793,6 +2793,53 @@ function learnMatch(){
 }
 
 
+/* ===== 学习模式：让 AI 讲解（流式接 Thought Line） ===== */
+const AI_ENDPOINT='http://127.0.0.1:8899/api/ask';
+async function learnExplain(){
+  const p=learnProblem(); if(!p) return;
+  const host=$('lpAI'); if(!host||!window.createThoughtLine) return;
+  const btn=$('lpAIBtn'); if(btn){btn.disabled=true;btn.textContent='🤖 讲解中…';}
+  host.innerHTML='';
+  const tl=window.createThoughtLine(host);
+  const ans=document.createElement('div');ans.className='lp-ai-answer';
+  host.appendChild(ans);
+  tl.start();
+  const prompt=`${p.prompt}\n\n请作为一名物理老师，分步讲解这道题，最后给出答案：${p.answer}`;
+  try{
+    const res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt})});
+    if(!res.ok||!res.body) throw new Error('HTTP '+res.status);
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    let buf='',ev='message',data='';
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      let i;
+      while((i=buf.indexOf('\n'))>=0){
+        const line=buf.slice(0,i).replace(/\r$/,'');buf=buf.slice(i+1);
+        if(line===''){
+          if(data){
+            let payload=null;try{payload=JSON.parse(data);}catch(e){}
+            if(payload){
+              if(ev==='reasoning')tl.reasoning(payload.text);
+              else if(ev==='answer')ans.textContent+=payload.text;
+              else if(ev==='error')ans.textContent='（模型报错：'+payload.message+'）';
+            }
+          }
+          ev='message';data='';continue;
+        }
+        if(line.startsWith('event:'))ev=line.slice(6).trim();
+        else if(line.startsWith('data:'))data+=line.slice(5).trim();
+      }
+    }
+    tl.finish();
+  }catch(e){
+    tl.stop();
+    host.innerHTML='<div class="lp-ai-err">AI 服务没启动：先运行 <b>node thought-line/server.mjs</b>（默认 8899 端口）</div>';
+  }
+  if(btn){btn.disabled=false;btn.textContent='🤖 让 AI 讲解这道题';}
+}
+
 /* 学习模式的交互绑定（元素可能不在，统一用 on 兜底） */
 const onEl=(id,ev,fn)=>{const el=$(id);if(el&&el.addEventListener)el.addEventListener(ev,fn);};
 document.querySelectorAll('.ms').forEach(b=>{
@@ -2803,6 +2850,7 @@ onEl('lpPrev','click',()=>learnStepTo(LEARN.step-1));
 onEl('lpNext','click',()=>learnStepTo(LEARN.step+1));
 onEl('lpPlay','click',learnPlay);
 onEl('lpMatch','click',learnMatch);
+onEl('lpAIBtn','click',learnExplain);
 onEl('lpFile','change',e=>{
   const f=e.target.files&&e.target.files[0];if(!f)return;
   const r=new FileReader();

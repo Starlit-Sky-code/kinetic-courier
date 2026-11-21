@@ -41,3 +41,15 @@ tl.stop();                     // 出错时停表
 ## 静态截图态
 
 `?demo=live` / `?demo=folded` 会不联网直接渲染两个状态，方便截图和看效果。
+
+## 嵌进游戏页面
+
+游戏的学习模式右侧有「🤖 让 AI 讲解这道题」按钮：
+
+- 组件通过 `<script src="thought-line/component.js">` 引入，挂在 `#lpAI` 上
+- 点一下 → `POST /api/ask`，把当前题目 + 它的答案发给模型
+- 推理流实时长进 Thought Line，结论接在下面
+- 服务没起时页面会提示「先运行 node thought-line/server.mjs」，不会静默失败
+
+跨域：`server.mjs` 对 `/api/ask` 回了 `access-control-allow-origin: *` 并处理了 OPTIONS，
+所以 `file://` 直接双击打开的页面也能调。

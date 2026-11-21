@@ -563,6 +563,17 @@ body.mode-learn .stage-wrap{--stage-h:clamp(360px,calc(100vh - var(--head-h) - 3
 .lp-controls{display:flex;gap:6px}
 .lp-controls button{flex:1}
 
+
+/* 学习面板里的 Thought Line：沿用软件本身的浅色体系 */
+.learn-panel .tl-wrap{--tl-bg:var(--bg-canvas);--tl-tx:var(--text);--tl-dim:var(--text-dim);
+  --tl-faint:var(--text-mute);--tl-accent:var(--accent-deep);--tl-ok:var(--green-deep);margin:8px 0 4px}
+.learn-panel .tl-step{font-size:11.5px}
+.learn-panel .tl-step::before{background:var(--bg);border-color:var(--accent-deep)}
+.learn-panel .tl-rail::before{background:linear-gradient(180deg,rgba(61,107,255,.45),rgba(61,107,255,.08))}
+.lp-ai{margin-top:12px}
+.lp-ai-answer{margin-top:8px;font-size:11.5px;line-height:1.75;color:var(--text);white-space:pre-wrap}
+.lp-ai-err{margin-top:8px;font-size:11px;color:var(--red-deep);line-height:1.6}
+
 /* 响应式 */
 @media (max-width: 1400px) {
   :root{--rail-w:170px;--side-w:318px;--pad:10px}

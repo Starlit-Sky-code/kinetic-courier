@@ -35,6 +35,7 @@ async function ask(req, res) {
     'content-type': 'text/event-stream; charset=utf-8',
     'cache-control': 'no-cache',
     connection: 'keep-alive',
+    'access-control-allow-origin': '*',
   });
   if (!key) { sse(res, 'error', { message: '没找到 DEEPSEEK_API_KEY' }); return res.end(); }
   let body = '';
@@ -92,6 +93,14 @@ async function ask(req, res) {
 
 createServer(async (req, res) => {
   const path = new URL(req.url, 'http://127.0.0.1').pathname;
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': 'content-type',
+      'access-control-allow-methods': 'POST, OPTIONS',
+    });
+    return res.end();
+  }
   if (req.method === 'POST' && path === '/api/ask') return ask(req, res);
   if (path === '/' || path === '/index.html') {
     const html = await readFile(join(HERE, 'index.html'));
