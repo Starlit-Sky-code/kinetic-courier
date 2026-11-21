@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thought Line · 组件 Demo</title>
+<style>
+:root{--bg:#1b1c1f;--tx:#e8e8ea;--dim:#8b8d93;--faint:#6b6d73;--accent:#6c8cff;--ok:#3fbf7f;--line:#2c2e33}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  min-height:100vh;display:flex;justify-content:center;padding:32px 20px}
+.app{width:100%;max-width:720px}
+.bar{display:flex;gap:8px;margin-bottom:26px}
+.bar input{flex:1;background:#232428;border:1px solid var(--line);border-radius:10px;padding:11px 14px;color:var(--tx);font:inherit;outline:none}
+.bar input:focus{border-color:var(--accent)}
+.bar button{background:var(--accent);border:0;border-radius:10px;color:#fff;font:600 13.5px/1 inherit;padding:0 20px;cursor:pointer}
+.bar button:disabled{opacity:.5;cursor:default}
+
+/* ---- ThoughtLine 组件 ---- */
+.tl-wrap{margin:6px 0 20px}
+.tl-live{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tl-live .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(108,140,255,.16);animation:tlPulse 1.8s ease-in-out infinite}
+@keyframes tlPulse{0%,100%{box-shadow:0 0 0 3px rgba(108,140,255,.16)}50%{box-shadow:0 0 0 6px rgba(108,140,255,.05)}}
+.tl-live b{font-weight:600;font-size:13.5px}
+.tl-clock{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--accent)}
+.tl-rail{position:relative;padding-left:22px}
+.tl-rail::before{content:'';position:absolute;left:7px;top:9px;bottom:12px;width:1.5px;
+  background:linear-gradient(180deg,rgba(108,140,255,.9),rgba(108,140,255,.1))}
+.tl-step{position:relative;padding:4px 0;font-size:13px;color:var(--dim);display:flex;gap:7px;animation:tlIn .22s ease-out}
+@keyframes tlIn{from{opacity:0;transform:translateY(-2px)}to{opacity:1;transform:none}}
+.tl-step::before{content:'';position:absolute;left:-19px;top:12px;width:7px;height:7px;border-radius:50%;
+  background:var(--bg);border:1.5px solid var(--accent);z-index:1}
+.tl-step.done::before{background:var(--accent)}
+.tl-step .k{color:var(--tx);opacity:.86;white-space:nowrap}
+.tl-step .v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-step .v.typing{white-space:normal}
+.tl-fold[hidden]{display:none}
+.tl-live[hidden]{display:none}
+.tl-fold{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--dim);margin-top:12px;
+  background:none;border:0;font-family:inherit;cursor:pointer;padding:4px 0}
+.tl-fold .tick{color:var(--ok);font-weight:700}
+.tl-fold b{color:var(--tx);font-weight:600}
+.tl-fold .chev{color:var(--faint);font-size:11px;transition:transform .18s ease}
+.tl-wrap[data-open="false"] .tl-rail{display:none}
+.tl-wrap[data-open="true"] .tl-fold .chev{transform:rotate(180deg)}
+.answer{margin-top:6px;font-size:14.5px;line-height:1.8;white-space:pre-wrap}
+.cursor::after{content:'▍';color:var(--accent);animation:tlBlink 1s steps(1) infinite}
+@keyframes tlBlink{50%{opacity:0}}
+.err{color:#e06a6a;font-size:13px;margin-top:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <input id="q" placeholder="问点什么，比如：为什么斜面上的物块会加速下滑？" value="用三句话解释惯性，并给一个生活例子。">
+    <button id="go">发送</button>
+  </div>
+  <div id="host"></div>
+</div>
+
+<script>
+/* ---------- ThoughtLine 组件 ---------- */
+function createThoughtLine(host) {
+  const wrap = document.createElement('div');
+  wrap.className = 'tl-wrap';
+  wrap.dataset.open = 'true';
+  wrap.innerHTML = `
+    <div class="tl-live"><span class="dot"></span><b class="live-label">思考中</b><span class="tl-clock">0:00</span></div>
+    <div class="tl-rail"></div>
+    <button class="tl-fold" hidden><span class="tick">✓</span> 已完成 <b>·</b> 用时 <span class="tl-dur"></span> <span class="chev">⌄</span></button>`;
+  host.appendChild(wrap);
+
+  const rail = wrap.querySelector('.tl-rail');
+  const live = wrap.querySelector('.tl-live');
+  const clock = wrap.querySelector('.tl-clock');
+  const fold = wrap.querySelector('.tl-fold');
+  const dur = wrap.querySelector('.tl-dur');
+  const label = wrap.querySelector('.live-label');
+
+  let t0 = 0, timer = 0, step = null, steps = [];
+
+  const mmss = (ms) => {
+    const s = Math.floor(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  const tick = () => { clock.textContent = mmss(Date.now() - t0); };
+  const newStep = (kind, text) => {
+    if (step) step.el.classList.add('done');
+    const el = document.createElement('div');
+    el.className = 'tl-step';
+    el.innerHTML = `<span class="k">${kind}</span><span class="v typing"></span>`;
+    el.querySelector('.v').textContent = text || '';
+    rail.appendChild(el);
+    step = { el, v: el.querySelector('.v'), buf: text || '', kind };
+    steps.push(step);
+    return step;
+  };
+
+  fold.addEventListener('click', () => {
+    wrap.dataset.open = wrap.dataset.open === 'true' ? 'false' : 'true';
+  });
+
+  return {
+    start() {
+      t0 = Date.now(); tick();
+      clearInterval(timer); timer = setInterval(tick, 250);
+      rail.innerHTML = ''; steps = []; step = null;
+      wrap.dataset.open = 'true'; fold.hidden = true;
+      live.hidden = false; label.textContent = '思考中';
+      newStep('读题', '解析问题…');
+    },
+    reasoning(text) {
+      /* 跨进新的思考段：上一段是"读题"或已经太长，就另起一步 */
+      if (!step || step.kind !== '思考' || step.buf.length > 90) newStep('思考', '');
+      step.buf += text;
+      step.v.textContent = step.buf;
+    },
+    tool(name, detail) {
+      newStep('调用工具', `${name} ${detail || ''}`.trim());
+      step.el.classList.add('done');
+      step = null;
+    },
+    finish() {
+      clearInterval(timer);
+      const ms = Math.max(1000, Date.now() - t0);
+      if (step) { step.el.classList.add('done'); step = null; }
+      live.hidden = true;
+      fold.hidden = false;
+      dur.textContent = ms >= 60000 ? `${Math.floor(ms / 60000)} 分 ${Math.round(ms % 60000 / 1000)} 秒` : `${Math.round(ms / 1000)} 秒`;
+      wrap.dataset.open = 'false';
+    },
+    stop() { clearInterval(timer); live.hidden = true; },
+  };
+}
+
+/* ---------- Demo 接线 ---------- */
+const host = document.getElementById('host');
+const input = document.getElementById('q');
+const go = document.getElementById('go');
+
+async function run() {
+  go.disabled = true;
+  host.innerHTML = '';
+  const tl = createThoughtLine(host);
+  const answer = document.createElement('div');
+  answer.className = 'answer';
+  host.appendChild(answer);
+  tl.start();
+
+  try {
+    const res = await fetch('/api/ask', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt: input.value }),
+    });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', ev = 'message', data = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).replace(/\r$/, '');
+        buf = buf.slice(i + 1);
+        if (line === '') {
+          if (data) {
+            const payload = JSON.parse(data);
+            if (ev === 'reasoning') tl.reasoning(payload.text);
+            else if (ev === 'answer') { answer.textContent += payload.text; answer.classList.add('cursor'); }
+            else if (ev === 'error') { const e = document.createElement('div'); e.className = 'err'; e.textContent = payload.message; host.appendChild(e); }
+          }
+          ev = 'message'; data = ''; continue;
+        }
+        if (line.startsWith('event:')) ev = line.slice(6).trim();
+        else if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+    }
+    answer.classList.remove('cursor');
+    tl.finish();
+  } catch (e) {
+    tl.stop();
+    const err = document.createElement('div');
+    err.className = 'err'; err.textContent = '连接失败：' + e.message;
+    host.appendChild(err);
+  }
+  go.disabled = false;
+}
+go.addEventListener('click', run);
+
+/* ---------- 静态演示态（截图 / 无网络时用，渲染真实组件） ---------- */
+(function demoState(){
+  const q = new URLSearchParams(location.search).get('demo');
+  if (!q) return;
+  const st = document.createElement('style');
+  st.textContent = '*{animation:none!important;transition:none!important}';
+  document.head.appendChild(st);
+  const tl = createThoughtLine(host);
+  const answer = document.createElement('div');
+  answer.className = 'answer';
+  host.appendChild(answer);
+  document.querySelector('.bar').style.display = 'none';
+  if (q === 'live') {
+    tl.start();
+    ['用户问的是惯性，先给定义。','惯性是物体保持原有运动状态的性质。',
+     '关键在于"不受外力"或"合外力为零"。','需要一个生活例子：刹车时身体前倾。']
+      .forEach(t => tl.reasoning(t));
+    document.querySelector('.tl-clock').textContent = '0:47';
+  } else {
+    tl.start();
+    ['用户问的是惯性，先给定义。','惯性是物体保持原有运动状态的性质。',
+     '关键在于"不受外力"或"合外力为零"。','需要一个生活例子：刹车时身体前倾。']
+      .forEach(t => tl.reasoning(t));
+    answer.textContent = '惯性是物体保持原有运动状态不变的性质。它只跟质量有关，质量越大惯性越大。\n\n例子：公交车急刹车时，人会向前倾——身体想保持原来的速度。';
+    tl.finish();
+  }
+})();
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+</script>
+</body>
+</html>
