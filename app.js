@@ -2579,235 +2579,55 @@ window.addEventListener('resize',()=>{
 });
 
 
-/* ============ 学习模式 ============ */
-/* 每道题 = 题目原文 + 一个可演示的关卡 + 分步讲解。
-   演示用的物理参数是引擎自己的单位（像素/秒），讲解里的数字按 SI 写，
-   界面上会注明"演示为示意"——这两套不要混着读。 */
-const LEARN_PROBLEMS=[
-  {
-    id:'incline', tag:'力学', title:'斜面上的匀加速直线运动',
-    keywords:['斜面','斜坡','倾角','下滑','滑块','物块','摩擦','加速度'],
-    prompt:'质量 m = 1.0 kg 的物块，从倾角 θ ≈ 30° 的斜面顶端由静止释放。斜面与物块之间的动摩擦因数 μ = 0.15。求物块沿斜面下滑的加速度 a，以及 2.0 s 后的速度 v。',
-    given:['m = 1.0 kg','θ ≈ 30°','μ = 0.15','v₀ = 0'],
-    answer:'a = g(sinθ − μcosθ) ≈ 3.62 m/s²　v = a·t ≈ 7.2 m/s（g 取 9.8）',
-    demo:{sec:2.4},
-    level:{
-      name:'学习 · 斜面下滑',badge:'力学',hint:'演示为示意：物块在斜面上匀加速下滑',
-      budget:9999,refCost:9999,defaultBall:{material:'plastic',size:'medium'},
-      start:{x:170,y:100},goal:{x:940,y:520,r:0.1},friction:.15,
-      terrain:[{a:{x:120,y:120},b:{x:820,y:520}},{a:{x:820,y:520},b:{x:960,y:520}}],
-    },
-    steps:[
-      {t:0.0,title:'先做受力分析',text:'物块受三个力：重力 mg（竖直向下）、支持力 N（垂直斜面）、滑动摩擦 f（沿斜面向上）。把重力沿斜面方向与垂直斜面方向分解。',formula:'N = m·g·cosθ'},
-      {t:0.7,title:'沿斜面方向列方程',text:'垂直方向没有加速度，所以 N 与重力的垂直分量平衡；沿斜面方向只剩重力的下滑分量和摩擦力。',formula:'m·a = m·g·sinθ − μ·m·g·cosθ'},
-      {t:1.5,title:'代入数字',text:'质量 m 约掉了 —— 匀加速下滑的加速度与质量无关，只跟倾角和摩擦有关。',formula:'a = 9.8×(0.5 − 0.15×0.866) ≈ 3.62 m/s²'},
-      {t:2.1,title:'求 2 秒后的速度',text:'从静止开始，速度随时间线性增加。',formula:'v = a·t = 3.62×2.0 ≈ 7.2 m/s'},
-    ],
-  },
-  {
-    id:'efield', tag:'电磁', title:'带电粒子在点电荷电场中的偏转',
-    keywords:['电场','带电','电荷','偏转','粒子','匀强电场','库仑','qE','吸引'],
-    prompt:'一个带正电 q = +1 的粒子沿水平面滑行，随后进入一个点电荷产生的电场区。该电场区默认「单点吸引」：以电场中心为引力源，越近拉力越大。说明粒子为什么会偏离原来的直线。',
-    given:['q = +1','单点吸引','力随距离增大而减小'],
-    answer:'F = qE 始终指向场中心，与速度不共线 → 速度方向不断改变，轨迹向场中心弯曲；越近曲率越大。',
-    demo:{sec:2.6},
-    level:{
-      name:'学习 · 电场偏转',badge:'电磁',hint:'演示为示意：粒子经过点电荷电场时被拉弯',
-      budget:9999,refCost:9999,defaultBall:{material:'positive',size:'medium'},
-      start:{x:90,y:260},goal:{x:940,y:600,r:0.1},friction:.12,
-      terrain:[{a:{x:40,y:300},b:{x:420,y:420}},{a:{x:420,y:420},b:{x:940,y:420}},{a:{x:940,y:320},b:{x:940,y:420}}],
-      props:[{type:'efield',a:{x:700,y:320},b:{x:790,y:320},efieldDir:'attract',efield:3000}],
-    },
-    steps:[
-      {t:0.0,title:'电场力朝哪边',text:'点电荷电场的场强沿径向指向场中心，带正电的粒子受力也指向场中心 —— 与它当前的速度方向不共线。',formula:'F = q·E，方向沿径向'},
-      {t:0.8,title:'加速度与速度不共线',text:'力只负责改变速度的方向（法向），速度的大小变化不大。只要合力与速度不共线，物体就做曲线运动。',formula:'a = F/m，a 与 v 不共线'},
-      {t:1.6,title:'为什么越近越弯',text:'场强随距离减小而增大，靠近场中心时力更大、弯曲更急；离开后力迅速衰减，轨迹又趋于直线。',formula:'E ∝ 1/(r² + C)'},
-      {t:2.3,title:'结论',text:'轨迹永远凹向合力方向 —— 这里合力指向场中心，所以轨迹向场中心弯。',formula:'轨迹凹向 F 的方向'},
-    ],
-  },
-  {
-    id:'circuit', tag:'工程', title:'闭合回路与电磁铁开闸',
-    keywords:['电路','回路','电池','开关','导线','电流','电磁铁','闸门','通电'],
-    prompt:'一个闸门由电磁铁控制：电池、开关、导线把闸门的两个接线柱接成闭合回路后，电磁铁得电吸合，闸门打开。请说明"为什么必须闭合回路"。',
-    given:['电池 V = 9 V','开关闭合','闸门为负载'],
-    answer:'电流只有在闭合回路中才能持续流动；回路断开时 I = 0，电磁铁失电，闸门保持关闭。',
-    demo:{sec:2.4},
-    level:{
-      name:'学习 · 通电闸门',badge:'工程',hint:'演示为示意：回路闭合后闸门打开',
-      budget:9999,refCost:9999,defaultBall:{material:'plastic',size:'medium'},
-      start:{x:60,y:400},goal:{x:900,y:470,r:0.1},friction:.05,
-      terrain:[{a:{x:0,y:430},b:{x:300,y:520}},{a:{x:300,y:520},b:{x:952,y:520}},{a:{x:400,y:330},b:{x:660,y:330}},{a:{x:952,y:380},b:{x:952,y:520}}],
-      props:[
-        {type:'door',a:{x:520,y:360},b:{x:520,y:520}},
-        {type:'battery',a:{x:150,y:470},b:{x:230,y:470},volt:9},
-        {type:'switch',a:{x:255,y:470},b:{x:320,y:470},closed:true},
-        {type:'wire',a:{x:230,y:470},b:{x:255,y:470}},
-        {type:'wire',a:{x:320,y:470},b:{x:520,y:360}},
-        {type:'wire',a:{x:520,y:520},b:{x:150,y:470}},
-      ],
-    },
-    steps:[
-      {t:0.0,title:'什么是闭合回路',text:'电流是电荷的定向移动，必须有"去路"也有"回路"。电池正极 → 导线 → 负载 → 导线 → 负极，任一处断开，电流立刻为零。',formula:'I = V / R（回路必须闭合）'},
-      {t:0.8,title:'闸门为什么是负载',text:'闸门里的电磁铁是线圈：通电才有磁性。它把电能变成磁力，属于回路中的负载。',formula:'通电线圈 → 磁场 → 吸合衔铁'},
-      {t:1.6,title:'开关的作用',text:'开关闭合，回路接通；开关断开，回路断开。同一个电路，只靠一个开关就能控制闸门。',formula:'开关断开 ⇒ I = 0'},
-      {t:2.1,title:'结论',text:'电路不是"接上就有电"，而是"接成一个圈才有电"。',formula:'闭合回路 ⇔ 持续电流'},
-    ],
-  },
-];
+/* ============ 学习模式：AI 对话窗口 ============ */
+const AI_ENDPOINT='http://127.0.0.1:8899/api/ask';
+const AI={busy:false,seeded:false};
+const AI_GREET='我是物理助教。可以问我任何题——我会把推理过程摊开给你看，再给结论。';
 
-const LEARN={idx:0,step:0,playing:false,raf:0,last:0};
-function learnProblem(){return LEARN_PROBLEMS[LEARN.idx];}
-
-function learnSelect(i){
-  LEARN.idx=i;LEARN.step=0;LEARN.playing=false;
-  cancelAnimationFrame(LEARN.raf);
-  const p=LEARN_PROBLEMS[i];
-  state.learnOn=true;
-  state.learnLevel=JSON.parse(JSON.stringify(p.level));
-  const bt=p.level.defaultBall||{material:'plastic',size:'medium'};
-  state.ball.material=bt.material;state.ball.size=bt.size;
-  updateBallPhysics();
-  learnSeek(0);
-  learnRender();
-  syncUI();
+function aiScroll(){const log=$('aiLog');if(log)log.scrollTop=log.scrollHeight;}
+function aiBubble(role){
+  const log=$('aiLog');if(!log)return null;
+  const el=document.createElement('div');
+  el.className='ai-msg '+role;
+  log.appendChild(el);aiScroll();
+  return el;
 }
-function learnSeek(t){
-  const lv=state.learnLevel;if(!lv)return;
-  state.parts=(lv.props||[]).map(p=>Object.assign({},p,{a:{...p.a},b:{...p.b},fixed:true,cost:0,cd:0}));
-  state.parts.forEach(p=>{if(p.motion)partSyncOrigin(p);});
-  state.selected=null;state.solutionPlay=false;
-  resetBall();
-  state.mode='run';state.running=false;state.stillPaused=false;
-  state.elapsed=0;state.acc=0;state.lastT=0;
-  const n=Math.round(t*60);
-  for(let i=0;i<n;i++)stepSimulation(1/60);
-  state.running=false;state.elapsed=t;
-  render();
-}
-function learnStepTo(i){
-  const p=learnProblem();
-  LEARN.step=Math.max(0,Math.min(p.steps.length-1,i));
-  LEARN.playing=false;
-  cancelAnimationFrame(LEARN.raf);
-  $('lpPlay').textContent='播放';
-  learnSeek(p.steps[LEARN.step].t);
-  learnRender();
-}
-function learnPlay(){
-  if(LEARN.playing){LEARN.playing=false;cancelAnimationFrame(LEARN.raf);$('lpPlay').textContent='播放';return;}
-  const p=learnProblem();
-  if(LEARN.step>=p.steps.length-1&&state.elapsed>p.demo.sec-0.05){learnSeek(0);LEARN.step=0;}
-  LEARN.playing=true;$('lpPlay').textContent='暂停';
-  LEARN.last=performance.now();
-  LEARN.raf=requestAnimationFrame(learnTick);
-}
-function learnTick(now){
-  if(!LEARN.playing)return;
-  const dt=Math.min(.05,(now-LEARN.last)/1000)||1/60;LEARN.last=now;
-  stepSimulation(dt);
-  const p=learnProblem();
-  const next=p.steps[LEARN.step+1];
-  if(next&&state.elapsed>=next.t){LEARN.step++;learnRender();}
-  if(state.elapsed>=p.demo.sec){LEARN.playing=false;$('lpPlay').textContent='播放';cancelAnimationFrame(LEARN.raf);learnRender();return;}
-  LEARN.raf=requestAnimationFrame(learnTick);
-}
-function learnRender(){
-  const p=learnProblem();if(!p)return;
-  $('lpCount').textContent=(LEARN.idx+1)+' / '+LEARN_PROBLEMS.length;
-  $('lpChips').innerHTML=LEARN_PROBLEMS.map((q,i)=>`<button class="lp-chip${i===LEARN.idx?' on':''}" data-i="${i}">${q.tag} · ${q.title}</button>`).join('');
-  $('lpTitle').textContent=p.title;
-  $('lpPrompt').textContent=p.prompt;
-  $('lpGiven').innerHTML=p.given.map(g=>`<span>${g}</span>`).join('');
-  const st=p.steps[LEARN.step];
-  $('lpStepNo').textContent='STEP '+(LEARN.step+1)+' / '+p.steps.length;
-  $('lpStepTitle').textContent=st.title;
-  $('lpStepText').textContent=st.text;
-  $('lpFormula').textContent=st.formula;
-  /* 结论只在最后一步揭晓，前面看讲解时不剧透 */
-  const last=LEARN.step>=p.steps.length-1;
-  const ans=$('lpAnswer');
-  ans.innerHTML='<b>结论</b><br>'+p.answer;
-  ans.style.display=last?'':'none';
-  $('lpPrev').disabled=LEARN.step===0;
-  $('lpNext').disabled=LEARN.step>=p.steps.length-1;
+function aiText(el,text){
+  const t=document.createElement('div');t.className='ai-text';t.textContent=text;
+  el.appendChild(t);aiScroll();return t;
 }
 function learnEnter(){
   state.learnOn=true;
   if(document.body&&document.body.classList)document.body.classList.add('mode-learn');
   document.querySelectorAll('.ms').forEach(b=>b.classList.toggle('on',b.dataset.mode==='learn'));
   hideModal();closeStartMenu();
-  learnSelect(LEARN.idx||0);
+  if(!AI.seeded){AI.seeded=true;const b=aiBubble('bot');if(b)aiText(b,AI_GREET);}
+  const input=$('aiInput');if(input)setTimeout(()=>input.focus(),50);
 }
 function learnExit(){
-  LEARN.playing=false;cancelAnimationFrame(LEARN.raf);
-  state.learnOn=false;state.learnLevel=null;
+  state.learnOn=false;
   if(document.body&&document.body.classList)document.body.classList.remove('mode-learn');
   document.querySelectorAll('.ms').forEach(b=>b.classList.toggle('on',b.dataset.mode==='play'));
   loadLevel(state.li);
 }
-/* 模型生成的题目：缓存到本地，下次打开还在 */
-const LEARN_CUSTOM_KEY='kc_learn_custom_v1';
-function loadLearnCustom(){
-  try{
-    const arr=JSON.parse(localStorage.getItem(LEARN_CUSTOM_KEY)||'[]');
-    if(Array.isArray(arr))for(const p of arr)if(p&&p.level&&p.steps&&p.steps.length)LEARN_PROBLEMS.push(p);
-  }catch(e){}
-}
-function importLearnProblem(obj){
-  if(!obj||!obj.level||!Array.isArray(obj.steps)||!obj.steps.length){toast('JSON 里缺少 level / steps');return false;}
-  obj.id=obj.id||'custom_'+Date.now();
-  obj.tag=obj.tag||'力学';
-  obj.title=obj.title||'导入的题目';
-  obj.prompt=obj.prompt||'';
-  obj.given=Array.isArray(obj.given)?obj.given:[];
-  obj.answer=obj.answer||'';
-  obj.demo=obj.demo&&obj.demo.sec?obj.demo:{sec:Math.max(3,(obj.steps[obj.steps.length-1].t||2)+0.6)};
-  LEARN_PROBLEMS.push(obj);
-  try{
-    const saved=JSON.parse(localStorage.getItem(LEARN_CUSTOM_KEY)||'[]');
-    saved.push(obj);localStorage.setItem(LEARN_CUSTOM_KEY,JSON.stringify(saved));
-  }catch(e){}
-  learnSelect(LEARN_PROBLEMS.length-1);
-  toast('已导入：'+obj.title);
-  return true;
-}
-/* 输入框：整段 JSON 就当作模型生成的题目导入，否则走关键词匹配 */
-function learnMatch(){
-  const raw=($('lpInput').value||'').trim();
-  if(!raw){toast('先把题目粘到下面的输入框里');return;}
-  if(raw.charAt(0)==='{'){
-    try{ if(importLearnProblem(JSON.parse(raw)))return; }catch(e){toast('JSON 解析失败：'+e.message);return;}
-  }
-  let best=-1,bestScore=0;
-  LEARN_PROBLEMS.forEach((p,i)=>{
-    let sc=0;
-    for(const k of p.keywords)if(raw.includes(k))sc++;
-    if(sc>bestScore){bestScore=sc;best=i;}
-  });
-  if(best<0||bestScore<2){
-    toast('只对上 '+bestScore+' 个关键词，不敢乱猜 —— 建议让模型生成题目 JSON 再粘过来');
-    return;
-  }
-  learnSelect(best);
-  toast('已匹配到：'+LEARN_PROBLEMS[best].title);
-}
+async function aiSend(){
+  if(AI.busy)return;
+  const input=$('aiInput');if(!input)return;
+  const text=(input.value||'').trim();if(!text)return;
+  input.value='';input.style.height='';
+  AI.busy=true;const btn=$('aiSend');if(btn)btn.disabled=true;
 
+  const mine=aiBubble('me');if(mine)aiText(mine,text);
+  const box=aiBubble('bot');
+  if(!box){AI.busy=false;if(btn)btn.disabled=false;return;}
+  const tl=(typeof window.createThoughtLine==='function')?window.createThoughtLine(box):null;
+  const answer=document.createElement('div');answer.className='ai-text';
+  box.appendChild(answer);
+  if(tl)tl.start();
 
-/* ===== 学习模式：让 AI 讲解（流式接 Thought Line） ===== */
-const AI_ENDPOINT='http://127.0.0.1:8899/api/ask';
-async function learnExplain(){
-  const p=learnProblem(); if(!p) return;
-  const host=$('lpAI'); if(!host||!window.createThoughtLine) return;
-  const btn=$('lpAIBtn'); if(btn){btn.disabled=true;btn.textContent='🤖 讲解中…';}
-  host.innerHTML='';
-  const tl=window.createThoughtLine(host);
-  const ans=document.createElement('div');ans.className='lp-ai-answer';
-  host.appendChild(ans);
-  tl.start();
-  const prompt=`${p.prompt}\n\n请作为一名物理老师，分步讲解这道题，最后给出答案：${p.answer}`;
   try{
-    const res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt})});
-    if(!res.ok||!res.body) throw new Error('HTTP '+res.status);
+    const res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:text})});
+    if(!res.ok||!res.body)throw new Error('HTTP '+res.status);
     const reader=res.body.getReader(),dec=new TextDecoder();
     let buf='',ev='message',data='';
     while(true){
@@ -2819,11 +2639,11 @@ async function learnExplain(){
         const line=buf.slice(0,i).replace(/\r$/,'');buf=buf.slice(i+1);
         if(line===''){
           if(data){
-            let payload=null;try{payload=JSON.parse(data);}catch(e){}
-            if(payload){
-              if(ev==='reasoning')tl.reasoning(payload.text);
-              else if(ev==='answer')ans.textContent+=payload.text;
-              else if(ev==='error')ans.textContent='（模型报错：'+payload.message+'）';
+            let pl=null;try{pl=JSON.parse(data);}catch(e){}
+            if(pl){
+              if(ev==='reasoning'&&tl)tl.reasoning(pl.text);
+              else if(ev==='answer')answer.textContent+=pl.text;
+              else if(ev==='error')answer.textContent='（模型报错：'+pl.message+'）';
             }
           }
           ev='message';data='';continue;
@@ -2832,30 +2652,24 @@ async function learnExplain(){
         else if(line.startsWith('data:'))data+=line.slice(5).trim();
       }
     }
-    tl.finish();
+    if(tl)tl.finish();
+    aiScroll();
   }catch(e){
-    tl.stop();
-    host.innerHTML='<div class="lp-ai-err">AI 服务没启动：先运行 <b>node thought-line/server.mjs</b>（默认 8899 端口）</div>';
+    if(tl)tl.stop();
+    box.innerHTML='';
+    aiText(box,'AI 服务没启动。在项目目录运行：node thought-line/server.mjs');
   }
-  if(btn){btn.disabled=false;btn.textContent='🤖 让 AI 讲解这道题';}
+  AI.busy=false;if(btn)btn.disabled=false;
+  if(input)input.focus();
 }
 
-/* 学习模式的交互绑定（元素可能不在，统一用 on 兜底） */
+/* 交互绑定（元素可能不在，统一兜底） */
 const onEl=(id,ev,fn)=>{const el=$(id);if(el&&el.addEventListener)el.addEventListener(ev,fn);};
+onEl('aiSend','click',aiSend);
+onEl('aiInput','keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();aiSend();}});
+onEl('aiInput','input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px';});
 document.querySelectorAll('.ms').forEach(b=>{
   b.addEventListener('click',()=>{if(b.dataset.mode==='learn')learnEnter();else learnExit();});
-});
-onEl('lpChips','click',e=>{const b=e.target&&e.target.closest?e.target.closest('.lp-chip'):null;if(b)learnSelect(+b.dataset.i);});
-onEl('lpPrev','click',()=>learnStepTo(LEARN.step-1));
-onEl('lpNext','click',()=>learnStepTo(LEARN.step+1));
-onEl('lpPlay','click',learnPlay);
-onEl('lpMatch','click',learnMatch);
-onEl('lpAIBtn','click',learnExplain);
-onEl('lpFile','change',e=>{
-  const f=e.target.files&&e.target.files[0];if(!f)return;
-  const r=new FileReader();
-  r.onload=()=>{const img=$('lpImg');if(!img)return;img.src=r.result;img.classList.add('show');};
-  r.readAsDataURL(f);
 });
 
 /* ============ 初始化 ============ */

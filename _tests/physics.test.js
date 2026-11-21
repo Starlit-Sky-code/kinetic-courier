@@ -727,54 +727,29 @@ test('电路：参考答案能还原电压与开关状态', () => {
 });
 
 
-console.log('\n\x1b[1m== 学习模式 ==\x1b[0m');
+console.log('\n\x1b[1m== 学习模式（AI 对话） ==\x1b[0m');
 
-test('学习模式：切换题目会换关卡并带上预置器件', () => {
+test('学习模式：切换后显示对话窗口并留下问候', () => {
   const a3 = loadApp();
   a3.eval('learnEnter()');
-  ok(a3.currentLevel().name.indexOf('斜面') >= 0, '默认题目不对');
-  a3.eval('learnSelect(2)');
-  ok(a3.currentLevel().name.indexOf('闸门') >= 0, '切题没换关卡');
-  ok(a3.state.parts.length >= 5, `电路题的预置器件没加载 (${a3.state.parts.length})`);
-  ok(a3.state.parts.some((p) => p.type === 'door'), '少了闸门');
-  return `${a3.currentLevel().name} · ${a3.state.parts.length} 个预置件`;
-});
-
-test('学习模式：跳到第 N 步会把演示推进到对应时刻', () => {
-  const a3 = loadApp();
-  a3.eval('learnEnter()');
-  a3.eval('learnSelect(0)');
-  a3.eval('learnStepTo(2)');
-  const t = a3.eval('LEARN_PROBLEMS[0].steps[2].t');
-  near(a3.state.elapsed, t, 0.05, '演示时刻');
-  return `第 3 步 t=${a3.state.elapsed.toFixed(2)}s`;
-});
-
-test('学习模式：题目文本能匹配到题型', () => {
-  const a3 = loadApp();
-  a3.eval('learnEnter()');
-  const pick = (txt) => {
-    a3.eval(`$('lpInput').value=${JSON.stringify(txt)};`);
-    a3.eval('learnMatch()');
-    return a3.eval('LEARN.idx');
-  };
-  ok(pick('质量 1kg 的物块从倾角 30° 的斜面顶端下滑') === 0, '斜面题没匹配上');
-  ok(pick('一个带电粒子进入电场后被偏转') === 1, '电场题没匹配上');
-  ok(pick('电池、开关和导线接成闭合回路') === 2, '电路题没匹配上');
-  return '3 类题型都能路由';
-});
-
-test('学习模式：不写玩家成绩，退出后回到原关卡', () => {
-  const a3 = loadApp();
-  const before = JSON.stringify(a3.state.bestMap);
-  a3.eval('learnEnter()');
-  a3.eval('learnSelect(0)');
-  a3.eval('learnStepTo(3)');
-  ok(JSON.stringify(a3.state.bestMap) === before, '学习模式写入了最佳成绩');
+  ok(a3.state.learnOn === true, '没进入学习模式');
+  const log = a3.el('aiLog');
+  ok(log && log.children.length === 1, `对话窗口没有欢迎语（${log ? log.children.length : 'no log'}）`);
   a3.eval('learnExit()');
-  ok(a3.state.learnOn === false, '没有退出学习模式');
+  ok(a3.state.learnOn === false, '没退出学习模式');
   ok(a3.currentLevel().name.indexOf('第') === 0, '退出后没回到关卡');
-  return '成绩未受影响';
+  return '进入 / 问候 / 退出正常';
+});
+
+test('学习模式：发消息会先插入用户气泡，AI 服务不在时给提示', () => {
+  const a3 = loadApp();
+  a3.eval('learnEnter()');
+  a3.eval("$('aiInput').value='斜面为什么加速';");
+  a3.eval('aiSend()');
+  const log = a3.el('aiLog');
+  const msgs = log ? log.children.length : 0;
+  ok(msgs >= 3, `消息条数不对（${msgs}）`);
+  return `${msgs} 条消息（含用户气泡与失败提示）`;
 });
 
 console.log('\n\x1b[1m== 性能基准 ==\x1b[0m');
