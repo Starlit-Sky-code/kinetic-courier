@@ -2592,6 +2592,16 @@ function aiBuildLevel(level){
   if(!lv.start||typeof lv.start.x!=='number')lv.start={x:60,y:120};
   if(!lv.goal||typeof lv.goal.x!=='number')lv.goal={x:900,y:520,r:28};
   if(!lv.goal.r)lv.goal.r=28;
+  /* 模型给的坐标经常越界或短到看不见，先夹到画布内、太短的直接丢掉 */
+  const clampP=(q)=>({x:Math.max(0,Math.min(960,q&&q.x||0)),y:Math.max(0,Math.min(600,q&&q.y||0))});
+  lv.terrain=(lv.terrain||[]).map(t=>({a:clampP(t.a),b:clampP(t.b)}))
+    .filter(t=>Math.hypot(t.b.x-t.a.x,t.b.y-t.a.y)>=40);
+  lv.props=(lv.props||[]).map(t=>Object.assign({},t,{a:clampP(t.a),b:clampP(t.b)}))
+    .filter(t=>t.type&&COMPONENTS[t.type]&&Math.hypot(t.b.x-t.a.x,t.b.y-t.a.y)>=40);
+  if(!lv.terrain.length)lv.terrain=[{a:{x:0,y:560},b:{x:960,y:560}}];
+  lv.start=clampP(lv.start);
+  const gr=lv.goal&&lv.goal.r?lv.goal.r:28;
+  lv.goal=clampP(lv.goal);lv.goal.r=gr;   /* clampP 只保留坐标，半径要单独带上 */
   state.learnLevel=lv;
   state.parts=(lv.props||[]).map(p=>Object.assign({},p,{a:{...p.a},b:{...p.b},fixed:true,cost:0,cd:0}));
   const b=lv.defaultBall||{};
@@ -2600,6 +2610,26 @@ function aiBuildLevel(level){
   state.mode='edit';state.running=false;
   refreshProps();syncUI();render();
   return true;
+}
+/* 极简渲染：转义 → 粗体/行内代码/换行，顺手扒掉 LaTeX 外壳 */
+function aiFormat(text){
+  let t=String(text||'');
+  t=t.replace(/```[\s\S]*?```/g,'');                       /* 代码块（关卡 JSON）不出现在正文 */
+  t=t.replace(/\\\(([\s\S]*?)\\\)/g,'$1').replace(/\\\[([\s\S]*?)\\\]/g,'$1');
+  t=t.replace(/\$([^$\n]+)\$/g,'$1');
+  t=t.replace(/\\text\{([^{}]*)\}/g,'$1').replace(/\\mathrm\{([^{}]*)\}/g,'$1');
+  t=t.replace(/\\circ/g,'°').replace(/\\times/g,'×').replace(/\\cdot/g,'·');
+  t=t.replace(/\\,|\\;|\\!/g,' ').replace(/\\left|\\right/g,'');
+  t=t.replace(/\\[a-zA-Z]+/g,'');                          /* 剩下的未知命令直接去掉 */
+  t=t.replace(/\^\{([^{}]*)\}/g,'^$1');
+  t=t.replace(/[ \t]+\n/g,'\n');
+  const esc=t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return esc
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/^\s*[-*]\s+/gm,'· ')
+    .replace(/\n{3,}/g,'\n\n')
+    .replace(/\n/g,'<br>');
 }
 /* 从回答里抠出最后一个 json 代码块 */
 function aiExtractLevel(text){
@@ -2674,10 +2704,10 @@ async function aiSend(){
   const mine=aiBubble('me');if(mine)aiText(mine,text);
   const box=aiBubble('bot');
   if(!box){AI.busy=false;if(btn)btn.disabled=false;return;}
-  const tl=(typeof window.createThoughtLine==='function')?window.createThoughtLine(box):null;
+  /* 视觉模型没有 reasoning 流，就先不建 Thought Line，免得只剩一个空的折叠头 */
+  let tl=null;
   const answer=document.createElement('div');answer.className='ai-text';
   box.appendChild(answer);
-  if(tl)tl.start();
 
   try{
       const res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},
@@ -2696,7 +2726,10 @@ async function aiSend(){
           if(data){
             let pl=null;try{pl=JSON.parse(data);}catch(e){}
             if(pl){
-              if(ev==='reasoning'&&tl)tl.reasoning(pl.text);
+              if(ev==='reasoning'){
+                if(!tl&&typeof window.createThoughtLine==='function'){tl=window.createThoughtLine(box);tl.start();}
+                if(tl)tl.reasoning(pl.text);
+              }
               else if(ev==='answer')answer.textContent+=pl.text;
               else if(ev==='error')answer.textContent='（模型报错：'+pl.message+'）';
             }
@@ -2708,10 +2741,11 @@ async function aiSend(){
       }
     }
     if(tl)tl.finish();
-    /* 回答里带了关卡 JSON 就在左侧建模 */
-    const found=aiExtractLevel(answer.textContent||'');
+    /* 先抠 JSON 再渲染 —— 渲染会把 ``` 代码块吃掉 */
+    const raw=answer.textContent||'';
+    const found=aiExtractLevel(raw);
+    answer.innerHTML=aiFormat(found?raw.replace(found.raw,''):raw);
     if(found&&aiBuildLevel(found.level)){
-      answer.textContent=(answer.textContent||'').replace(found.raw,'').trim();
       const tag=document.createElement('div');
       tag.className='ai-build';tag.textContent='已在左侧建模：'+(state.learnLevel.name||'场景');
       box.appendChild(tag);

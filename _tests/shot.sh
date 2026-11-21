@@ -8,6 +8,7 @@ OUT="_tests/shots/${NAME}.png"
 DIR="/tmp/kc-shots"
 rm -rf "$DIR"; mkdir -p "$DIR"
 cp style.css app.js "$DIR"/
+cp -r thought-line "$DIR"/ 2>/dev/null || true
 # 注入：立刻关掉开始菜单、禁用动画，并按查询串摆场景，保证截图可复现
 python3 - "$DIR" <<'PY'
 import sys, io, os
@@ -142,6 +143,21 @@ inject = """
         if(q.get('lstep'))learnStepTo(+q.get('lstep'));
         render();
       }catch(e){ console.error('learn',e); }
+    }
+    if(q.get('chatdemo')){
+      try{
+        learnEnter();
+        const m=aiBubble('me');aiText(m,'这道斜面弹簧题怎么做？');
+        const b2=aiBubble('bot');
+        const ans=document.createElement('div');ans.className='ai-text';b2.appendChild(ans);
+        ans.textContent='1. **受力分解**：重力 \\(G=mg=20\\,\\text{N}\\)，沿斜面分量 \\(G_x=12\\text{N}\\)。\n\n2. **弹簧性质**：只能是压力，沿斜面向上 \\(N=16+F\\)。\n\n3. **选项判断**：\n- **A** 物块受 4 个力，错误\n- **B** \\(F\\ge 8\\text{N}\\)，不一定等于 8N，错误';
+        ans.innerHTML=aiFormat(ans.textContent);
+        const tag=document.createElement('div');tag.className='ai-build';tag.textContent='已在左侧建模：斜面弹簧平衡';
+        b2.appendChild(tag);
+        aiBuildLevel({name:'斜面弹簧平衡',terrain:[{a:{x:60,y:560},b:{x:960,y:560}},{a:{x:180,y:200},b:{x:820,y:520}}],
+          props:[{type:'spring',a:{x:150,y:150},b:{x:420,y:420}}],defaultBall:{material:'plastic',size:'medium'}});
+        render();
+      }catch(e){console.error('chatdemo',e);}
     }
     if(q.get('pv')){ try{ openPreview(q.get('pv'), document.querySelector('.dashboard')); }catch(e){ console.error('pv',e); } }
     if(q.get('modal')){ try{ showModal(2,120,4.5,{cost:110,time:4.2}); }catch(e){} }
