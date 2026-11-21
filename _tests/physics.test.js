@@ -752,6 +752,20 @@ test('学习模式：发消息会先插入用户气泡，AI 服务不在时给�
   return `${msgs} 条消息（含用户气泡与失败提示）`;
 });
 
+test('AI 建模：从回答里抠出 JSON 并画到画布上', () => {
+  const a3 = loadApp();
+  a3.eval('learnEnter()');
+  const txt = '斜面题\n```json\n{"name":"斜面场景","terrain":[{"a":{"x":0,"y":520},"b":{"x":960,"y":520}}],"props":[{"type":"ramp","a":{"x":120,"y":200},"b":{"x":420,"y":420}}]}\n```';
+  const okBuild = a3.eval(`(function(){const f=aiExtractLevel(${JSON.stringify(txt)});if(!f)return false;return aiBuildLevel(f.level);})()`);
+  ok(okBuild === true, '没有建模');
+  const lv = a3.currentLevel();
+  ok(lv.name === '斜面场景', `关卡名不对：${lv.name}`);
+  ok(lv.terrain.length === 1, '地形没加载');
+  ok(a3.state.parts.length === 1 && a3.state.parts[0].type === 'ramp', '装置没加载');
+  ok(lv.start && lv.goal && lv.goal.r > 0, '缺起点/终点没补默认值');
+  return `${lv.name} · 地形 ${lv.terrain.length} · 器件 ${a3.state.parts.length}`;
+});
+
 console.log('\n\x1b[1m== 性能基准 ==\x1b[0m');
 
 test('物理吞吐：复杂场景每秒物理步数', () => {

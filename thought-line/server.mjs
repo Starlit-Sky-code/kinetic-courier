@@ -15,46 +15,62 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8899);
 
-function apiKey() {
-  if (process.env.DEEPSEEK_API_KEY) return process.env.DEEPSEEK_API_KEY;
+function cred(name) {
+  const env = process.env[name];
+  if (env) return env;
   try {
     const yml = readFileSync(join(homedir(), '.dsh', '.credentials.yaml'), 'utf8');
-    const m = yml.match(/DEEPSEEK_API_KEY:\s*["']?([A-Za-z0-9_\-]+)["']?/);
+    const m = yml.match(new RegExp(name + ':\\s*["\']?([A-Za-z0-9_\\-]+)["\']?'));
     if (m) return m[1];
   } catch {}
   return '';
 }
+const apiKey = () => cred('DEEPSEEK_API_KEY');
 
 function sse(res, event, data) {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
 async function ask(req, res) {
-  const key = apiKey();
   res.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
     'cache-control': 'no-cache',
     connection: 'keep-alive',
     'access-control-allow-origin': '*',
   });
-  if (!key) { sse(res, 'error', { message: '没找到 DEEPSEEK_API_KEY' }); return res.end(); }
   let body = '';
   for await (const chunk of req) body += chunk;
   let prompt = '用三句话解释什么是惯性。';
-  try { prompt = JSON.parse(body || '{}').prompt || prompt; } catch {}
+  let image = '';
+  try { const j = JSON.parse(body || '{}'); prompt = j.prompt || prompt; image = j.image || ''; } catch {}
+  const wantsVision = Boolean(image);
+  const key = wantsVision ? cred('OPENROUTER_API_KEY') : apiKey();
+  if (!key) { sse(res, 'error', { message: wantsVision ? '没找到 OPENROUTER_API_KEY' : '没找到 DEEPSEEK_API_KEY' }); return res.end(); }
+
+  const endpoint = wantsVision ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://api.deepseek.com/chat/completions';
+  const model = wantsVision ? (process.env.VISION_MODEL || 'nvidia/nemotron-3.5-super-vl:free') : (process.env.MODEL || 'deepseek-reasoner');
+  const sys = '你是物理老师。回答简洁，先推理再给结论。' +
+    '如果题目涉及具体物理场景，请在最后额外输出一个 json 代码块，形如：' +
+    '{"name":"场景名","terrain":[{"a":{"x":0,"y":520},"b":{"x":960,"y":520}}],' +
+    '"props":[{"type":"ramp","a":{"x":120,"y":200},"b":{"x":400,"y":420}}],' +
+    '"defaultBall":{"material":"plastic","size":"medium"}}；坐标系 x 0-960、y 0-600，y 向下。' +
+    '可用装置 type：ramp、spring、belt、bouncy、wall、fan、lever、rotor、spike、piston、magnet、efield、coil、battery、wire、switch、lamp、door。';
+  const userContent = wantsVision
+    ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }]
+    : prompt;
 
   const ac = new AbortController();
   req.on('close', () => ac.abort());
   try {
-    const r = await fetch('https://api.deepseek.com/chat/completions', {
+    const r = await fetch(endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       body: JSON.stringify({
-        model: process.env.MODEL || 'deepseek-reasoner',
+        model,
         stream: true,
         messages: [
-          { role: 'system', content: '你是物理老师，回答简洁，先推理再给结论。' },
-          { role: 'user', content: prompt },
+          { role: 'system', content: sys },
+          { role: 'user', content: userContent },
         ],
       }),
       signal: ac.signal,

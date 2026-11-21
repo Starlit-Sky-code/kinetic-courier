@@ -2581,7 +2581,34 @@ window.addEventListener('resize',()=>{
 
 /* ============ 学习模式：AI 对话窗口 ============ */
 const AI_ENDPOINT='http://127.0.0.1:8899/api/ask';
-const AI={busy:false,seeded:false};
+const AI={busy:false,seeded:false,image:''};
+/* 把 AI 给的关卡 JSON 画到左边画布上 */
+function aiBuildLevel(level){
+  if(!level||!(level.terrain||level.props))return false;
+  const lv=Object.assign({name:'AI 建模',badge:'力学',hint:'由 AI 根据题目生成的场景',
+    budget:9999,refCost:9999,defaultBall:{material:'plastic',size:'medium'},
+    start:{x:60,y:120},goal:{x:900,y:520,r:28},terrain:[],props:[]},level);
+  /* 模型不一定给起点/终点，缺了就补一个合理的 */
+  if(!lv.start||typeof lv.start.x!=='number')lv.start={x:60,y:120};
+  if(!lv.goal||typeof lv.goal.x!=='number')lv.goal={x:900,y:520,r:28};
+  if(!lv.goal.r)lv.goal.r=28;
+  state.learnLevel=lv;
+  state.parts=(lv.props||[]).map(p=>Object.assign({},p,{a:{...p.a},b:{...p.b},fixed:true,cost:0,cd:0}));
+  const b=lv.defaultBall||{};
+  state.ball.material=b.material||'plastic';state.ball.size=b.size||'medium';
+  updateBallPhysics();resetBall();
+  state.mode='edit';state.running=false;
+  refreshProps();syncUI();render();
+  return true;
+}
+/* 从回答里抠出最后一个 json 代码块 */
+function aiExtractLevel(text){
+  const m=[...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)];
+  for(let i=m.length-1;i>=0;i--){
+    try{const o=JSON.parse(m[i][1]);if(o&&(o.terrain||o.props))return {level:o,raw:m[i][0]};}catch(e){}
+  }
+  return null;
+}
 const AI_GREET='我是物理助教。可以问我任何题——我会把推理过程摊开给你看，再给结论。';
 
 function aiScroll(){const log=$('aiLog');if(log)log.scrollTop=log.scrollHeight;}
@@ -2610,6 +2637,33 @@ function learnExit(){
   document.querySelectorAll('.ms').forEach(b=>b.classList.toggle('on',b.dataset.mode==='play'));
   loadLevel(state.li);
 }
+
+/* 图片附件：读进来 → 缩到 ≤1024px → 存 dataURL */
+function aiClearImage(){
+  AI.image='';
+  const box=$('aiAttach');if(box)box.hidden=true;
+  const img=$('aiThumb');if(img)img.removeAttribute('src');
+  const f=$('aiFile');if(f)f.value='';
+}
+function aiPickImage(file){
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const img=new Image();
+    img.onload=()=>{
+      const max=1024,sc=Math.min(1,max/Math.max(img.width,img.height));
+      const cv=document.createElement('canvas');
+      cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      AI.image=cv.toDataURL('image/jpeg',0.85);
+      const th=$('aiThumb');if(th)th.src=AI.image;
+      const box=$('aiAttach');if(box)box.hidden=false;
+    };
+    img.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 async function aiSend(){
   if(AI.busy)return;
   const input=$('aiInput');if(!input)return;
@@ -2626,7 +2680,8 @@ async function aiSend(){
   if(tl)tl.start();
 
   try{
-    const res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:text})});
+      const res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({prompt:text,image:AI.image||undefined})});
     if(!res.ok||!res.body)throw new Error('HTTP '+res.status);
     const reader=res.body.getReader(),dec=new TextDecoder();
     let buf='',ev='message',data='';
@@ -2653,6 +2708,14 @@ async function aiSend(){
       }
     }
     if(tl)tl.finish();
+    /* 回答里带了关卡 JSON 就在左侧建模 */
+    const found=aiExtractLevel(answer.textContent||'');
+    if(found&&aiBuildLevel(found.level)){
+      answer.textContent=(answer.textContent||'').replace(found.raw,'').trim();
+      const tag=document.createElement('div');
+      tag.className='ai-build';tag.textContent='已在左侧建模：'+(state.learnLevel.name||'场景');
+      box.appendChild(tag);
+    }
     aiScroll();
   }catch(e){
     if(tl)tl.stop();
@@ -2660,12 +2723,16 @@ async function aiSend(){
     aiText(box,'AI 服务没启动。在项目目录运行：node thought-line/server.mjs');
   }
   AI.busy=false;if(btn)btn.disabled=false;
+  aiClearImage();
   if(input)input.focus();
 }
 
 /* 交互绑定（元素可能不在，统一兜底） */
 const onEl=(id,ev,fn)=>{const el=$(id);if(el&&el.addEventListener)el.addEventListener(ev,fn);};
 onEl('aiSend','click',aiSend);
+onEl('aiPlus','click',()=>{const f=$('aiFile');if(f)f.click();});
+onEl('aiFile','change',e=>aiPickImage(e.target.files&&e.target.files[0]));
+onEl('aiClear','click',aiClearImage);
 onEl('aiInput','keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();aiSend();}});
 onEl('aiInput','input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px';});
 document.querySelectorAll('.ms').forEach(b=>{
