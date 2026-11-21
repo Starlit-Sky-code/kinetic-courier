@@ -80,14 +80,26 @@ async function ask(req, res) {
   for await (const chunk of req) body += chunk;
   let prompt = '用三句话解释什么是惯性。';
   let image = '';
-  try { const j = JSON.parse(body || '{}'); prompt = j.prompt || prompt; image = j.image || ''; } catch {}
+  let scene = null;
+  try { const j = JSON.parse(body || '{}'); prompt = j.prompt || prompt; image = j.image || ''; scene = j.scene || null; } catch {}
   const wantsVision = Boolean(image);
   const key = wantsVision ? cred('OPENROUTER_API_KEY') : apiKey();
   if (!key) { sse(res, 'error', { message: wantsVision ? '没找到 OPENROUTER_API_KEY' : '没找到 DEEPSEEK_API_KEY' }); return res.end(); }
 
   const endpoint = wantsVision ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://api.deepseek.com/chat/completions';
   const model = wantsVision ? (process.env.VISION_MODEL || 'nvidia/nemotron-3.5-super-vl:free') : (process.env.MODEL || 'deepseek-reasoner');
-  const sys = '你是物理老师。回答简洁，先推理再给结论。' +
+  let sceneText = '';
+  if (scene) {
+    const parts = (scene.parts || []).join('、') || '（空）';
+    const terr = (scene.terrain || []).join('、') || '（空）';
+    sceneText = `\n\n【当前画布】你正处在一个 960×600 的物理沙盒里，左侧画布此刻的内容是：` +
+      `关卡「${scene.levelName || '未命名'}」；地形 ${scene.terrainCount} 段：${terr}；` +
+      `装置 ${scene.partsCount} 个：${parts}；小球 ${scene.ball.material}/${scene.ball.size} 在 (${scene.ball.x},${scene.ball.y})；` +
+      (scene.goal ? `终点 (${scene.goal.x},${scene.goal.y})；` : '') +
+      (scene.running ? '当前正在运行。' : '当前未运行。') +
+      '\n用户问"左侧/画布/这个场景"时，指的就是上面这些，你可以直接据此回答，不要说你看不到画面。';
+  }
+  const sys = '你是「力学快递」网页里的物理助教。回答简洁，先推理再给结论。' + sceneText + '\n' +
     '如果题目里出现了斜面、滑轮、弹簧、轨道、电路这类**可以画出来**的装置，就必须在最后输出关卡 JSON，' +
     '而且要尽量把题目里的东西都摆出来（斜面用 terrain 的两条线段表示，墙用 wall，弹簧用 spring，物块用 defaultBall）。' +
     '只有纯公式推导题才允许不给 JSON。' +

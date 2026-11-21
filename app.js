@@ -2583,6 +2583,24 @@ window.addEventListener('resize',()=>{
 const AI_ENDPOINT='http://127.0.0.1:8899/api/ask';
 const AI_TIMEOUT=300000;   /* 5 分钟：视觉模型读图 + 重问一次会很久 */
 const AI={busy:false,seeded:false,image:''};
+/* 当前画布摘要：让模型知道左边有什么，而不是说"我看不到画面" */
+function aiSceneSummary(){
+  const lv=currentLevel()||{};
+  const parts=(state.parts||[]).map(p=>`${p.type}(${Math.round(p.a.x)},${Math.round(p.a.y)})→(${Math.round(p.b.x)},${Math.round(p.b.y)})`);
+  const terr=(lv.terrain||[]).map(t=>`(${Math.round(t.a.x)},${Math.round(t.a.y)})→(${Math.round(t.b.x)},${Math.round(t.b.y)})`);
+  const ball=state.ball||{};
+  return {
+    levelName:lv.name||'',
+    terrainCount:terr.length,
+    terrain:terr.slice(0,8),
+    partsCount:parts.length,
+    parts:parts.slice(0,12),
+    ball:{material:ball.material,size:ball.size,x:Math.round(ball.x||0),y:Math.round(ball.y||0)},
+    start:lv.start?{x:Math.round(lv.start.x),y:Math.round(lv.start.y)}:null,
+    goal:lv.goal?{x:Math.round(lv.goal.x),y:Math.round(lv.goal.y),r:lv.goal.r}:null,
+    running:state.mode==='run'&&state.running,
+  };
+}
 /* 把 AI 给的关卡 JSON 画到左边画布上 */
 function aiBuildLevel(level){
   if(!level||!(level.terrain||level.props))return false;
@@ -2726,6 +2744,8 @@ async function aiSend(){
   const wait=document.createElement('div');
   wait.className='ai-text ai-wait';wait.textContent='思考中…';
   box.appendChild(wait);
+  const t0=Date.now();
+  const tick=setInterval(()=>{wait.textContent='思考中… '+Math.round((Date.now()-t0)/1000)+'s';},1000);
   const img=AI.image;aiClearImage();          /* 图片立刻释放，不等结果 */
   /* 视觉模型没有 reasoning 流，就先不建 Thought Line，免得只剩一个空的折叠头 */
   let tl=null;
@@ -2739,7 +2759,7 @@ async function aiSend(){
     let res;
     try{
       res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({prompt:text,image:img||undefined}),signal:ac.signal});
+        body:JSON.stringify({prompt:text,image:img||undefined,scene:aiSceneSummary()}),signal:ac.signal});
     }finally{clearTimeout(timer);}
     if(!res.ok||!res.body)throw new Error('HTTP '+res.status);
     const reader=res.body.getReader(),dec=new TextDecoder();
@@ -2772,7 +2792,7 @@ async function aiSend(){
       }
     }
     if(tl)tl.finish();
-    if(wait.parentNode)wait.remove();
+    clearInterval(tick);if(wait.parentNode)wait.remove();
     if(!answer.textContent||!answer.textContent.trim())answer.textContent='（模型没有返回内容）';
     /* 优先用服务端校验过的关卡；没有就退回本地解析 */
     const raw=answer.textContent||'';
@@ -2791,6 +2811,7 @@ async function aiSend(){
     aiScroll();
   }catch(e){
     if(tl)tl.stop();
+    clearInterval(tick);
     box.innerHTML='';
     const why=e&&e.name==='AbortError'?`请求超时（${Math.round(AI_TIMEOUT/60000)} 分钟）：模型没有响应`
       :/Failed to fetch|NetworkError|Load failed/i.test(String(e&&e.message))?'连不上 AI 服务'
