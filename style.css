@@ -557,6 +557,9 @@ body.mode-learn .stage-wrap{--stage-h:clamp(360px,calc(100vh - var(--head-h) - 3
   border:none;background:var(--red-deep);color:#fff;font-size:10px;line-height:1;cursor:pointer}
 .ai-build{margin-top:6px;font-size:10.5px;color:var(--green-deep);display:flex;align-items:center;gap:5px}
 .ai-build::before{content:'◈'}
+.ai-build--none{color:var(--amber-deep)}
+.ai-build--none::before{content:'⚠';color:var(--amber-deep)}
+
 
 .ai-compose{display:flex;gap:6px;align-items:flex-end}
 .ai-compose textarea{flex:1;min-height:38px;max-height:120px;resize:none;padding:9px 11px;border:none;

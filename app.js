@@ -2729,7 +2729,7 @@ async function aiSend(){
   const img=AI.image;aiClearImage();          /* 图片立刻释放，不等结果 */
   /* 视觉模型没有 reasoning 流，就先不建 Thought Line，免得只剩一个空的折叠头 */
   let tl=null;
-  let serverLevel=null;
+  let serverLevel=null,serverEmpty=false;
   const answer=document.createElement('div');answer.className='ai-text';
   box.appendChild(answer);
 
@@ -2761,7 +2761,7 @@ async function aiSend(){
               }
               else if(ev==='answer')answer.textContent+=pl.text;
               else if(ev==='answer_final')answer.textContent=pl.text;
-              else if(ev==='level')serverLevel=pl.level;
+              else if(ev==='level'){serverLevel=pl.level;serverEmpty=Boolean(pl.report&&pl.report.empty);}
               else if(ev==='error')answer.textContent='（模型报错：'+pl.message+'）';
             }
           }
@@ -2778,7 +2778,12 @@ async function aiSend(){
     const raw=answer.textContent||'';
     const found=serverLevel?{level:serverLevel,raw:''}:aiExtractLevel(raw);
     answer.innerHTML=aiFormat(found?raw.replace(found.raw,''):raw);
-    if(found&&aiBuildLevel(found.level)){
+    if(serverEmpty){
+      const tip=document.createElement('div');
+      tip.className='ai-build ai-build--none';
+      tip.textContent='这道题没有可演示的运动场景（多半是静力学），左边只画了地面';
+      box.appendChild(tip);
+    }else if(found&&aiBuildLevel(found.level)){
       const tag=document.createElement('div');
       tag.className='ai-build';tag.textContent='已在左侧建模：'+(state.learnLevel.name||'场景');
       box.appendChild(tag);

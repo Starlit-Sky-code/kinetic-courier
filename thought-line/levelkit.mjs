@@ -143,5 +143,10 @@ export function check(raw) {
   const blockers = [];
   if (!sim.ran) blockers.push('关卡无法开始运行');
   if (sim.fellOut) blockers.push('小球会掉出画面');
-  return { level: lv, sim, warnings, blockers, issues: [...warnings, ...blockers], ok: blockers.length === 0 };
+  /* 只剩一条自动补的地板 = 模型其实什么都没画，别假装建模成功 */
+  const userTerrain = (src.terrain || []).filter((t) => len({ a: pt(t.a), b: pt(t.b) }) >= MIN_LEN).length;
+  const userProps = (src.props || src.objects || src.parts || []).length;
+  const empty = userTerrain === 0 && userProps === 0;
+  if (empty) blockers.push('模型没有给出可演示的场景');
+  return { level: lv, sim, warnings, blockers, empty, issues: [...warnings, ...blockers], ok: blockers.length === 0 };
 }

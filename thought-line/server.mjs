@@ -88,6 +88,9 @@ async function ask(req, res) {
   const endpoint = wantsVision ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://api.deepseek.com/chat/completions';
   const model = wantsVision ? (process.env.VISION_MODEL || 'nvidia/nemotron-3.5-super-vl:free') : (process.env.MODEL || 'deepseek-reasoner');
   const sys = '你是物理老师。回答简洁，先推理再给结论。' +
+    '如果题目里出现了斜面、滑轮、弹簧、轨道、电路这类**可以画出来**的装置，就必须在最后输出关卡 JSON，' +
+    '而且要尽量把题目里的东西都摆出来（斜面用 terrain 的两条线段表示，墙用 wall，弹簧用 spring，物块用 defaultBall）。' +
+    '只有纯公式推导题才允许不给 JSON。' +
     '如果题目涉及具体物理场景，请在最后额外输出一个 json 代码块，形如：' +
     '{"name":"场景名","terrain":[{"a":{"x":0,"y":520},"b":{"x":960,"y":520}}],' +
     '"props":[{"type":"ramp","a":{"x":120,"y":200},"b":{"x":400,"y":420}}],' +

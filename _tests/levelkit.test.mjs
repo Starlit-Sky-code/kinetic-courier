@@ -55,7 +55,9 @@ console.log('\n== 完整校验 ==');
 }
 {
   const r = check({});
-  ok(r.ok && r.warnings.length >= 2, '空关卡被补成可玩，并记录警告', r.warnings.join(' / '));
+  ok(r.empty === true && !r.ok, '空关卡被标记为「无法演示」', r.blockers.join(' / '));
+  ok(r.level.terrain.length >= 1, '仍然给出可渲染的地面');
+  ok(r.warnings.length >= 2, '记录补了什么', r.warnings.join(' / '));
 }
 {
   const r = check({ terrain: [{ a: { x: 200, y: 300 }, b: { x: 900, y: 400 } }], start: { x: 60, y: 120 } });
