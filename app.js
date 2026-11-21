@@ -2704,14 +2704,24 @@ async function aiSend(){
   const mine=aiBubble('me');if(mine)aiText(mine,text);
   const box=aiBubble('bot');
   if(!box){AI.busy=false;if(btn)btn.disabled=false;return;}
+  /* 先放一个占位，别让气泡空着 */
+  const wait=document.createElement('div');
+  wait.className='ai-text ai-wait';wait.textContent='思考中…';
+  box.appendChild(wait);
+  const img=AI.image;aiClearImage();          /* 图片立刻释放，不等结果 */
   /* 视觉模型没有 reasoning 流，就先不建 Thought Line，免得只剩一个空的折叠头 */
   let tl=null;
   const answer=document.createElement('div');answer.className='ai-text';
   box.appendChild(answer);
 
   try{
-      const res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({prompt:text,image:AI.image||undefined})});
+      const ac=new AbortController();
+    const timer=setTimeout(()=>ac.abort(),90000);
+    let res;
+    try{
+      res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({prompt:text,image:img||undefined}),signal:ac.signal});
+    }finally{clearTimeout(timer);}
     if(!res.ok||!res.body)throw new Error('HTTP '+res.status);
     const reader=res.body.getReader(),dec=new TextDecoder();
     let buf='',ev='message',data='';
@@ -2741,6 +2751,8 @@ async function aiSend(){
       }
     }
     if(tl)tl.finish();
+    if(wait.parentNode)wait.remove();
+    if(!answer.textContent||!answer.textContent.trim())answer.textContent='（模型没有返回内容）';
     /* 先抠 JSON 再渲染 —— 渲染会把 ``` 代码块吃掉 */
     const raw=answer.textContent||'';
     const found=aiExtractLevel(raw);
@@ -2754,7 +2766,11 @@ async function aiSend(){
   }catch(e){
     if(tl)tl.stop();
     box.innerHTML='';
-    aiText(box,'AI 服务没启动。在项目目录运行：node thought-line/server.mjs');
+    const why=e&&e.name==='AbortError'?'请求超时（90 秒）：模型没有响应'
+      :/Failed to fetch|NetworkError|Load failed/i.test(String(e&&e.message))?'连不上 AI 服务'
+      :'出错了：'+(e&&e.message||e);
+    aiText(box,why+'。\n先确认已在项目目录运行：node thought-line/server.mjs');
+    if(window.console)console.warn('[AI]',e);
   }
   AI.busy=false;if(btn)btn.disabled=false;
   aiClearImage();
