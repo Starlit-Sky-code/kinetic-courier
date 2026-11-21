@@ -2581,6 +2581,7 @@ window.addEventListener('resize',()=>{
 
 /* ============ 学习模式：AI 对话窗口 ============ */
 const AI_ENDPOINT='http://127.0.0.1:8899/api/ask';
+const AI_TIMEOUT=300000;   /* 5 分钟：视觉模型读图 + 重问一次会很久 */
 const AI={busy:false,seeded:false,image:''};
 /* 把 AI 给的关卡 JSON 画到左边画布上 */
 function aiBuildLevel(level){
@@ -2734,7 +2735,7 @@ async function aiSend(){
 
   try{
       const ac=new AbortController();
-    const timer=setTimeout(()=>ac.abort(),90000);
+    const timer=setTimeout(()=>ac.abort(),AI_TIMEOUT);
     let res;
     try{
       res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},
@@ -2786,7 +2787,7 @@ async function aiSend(){
   }catch(e){
     if(tl)tl.stop();
     box.innerHTML='';
-    const why=e&&e.name==='AbortError'?'请求超时（90 秒）：模型没有响应'
+    const why=e&&e.name==='AbortError'?`请求超时（${Math.round(AI_TIMEOUT/60000)} 分钟）：模型没有响应`
       :/Failed to fetch|NetworkError|Load failed/i.test(String(e&&e.message))?'连不上 AI 服务'
       :'出错了：'+(e&&e.message||e);
     aiText(box,why+'。\n先确认已在项目目录运行：node thought-line/server.mjs');
