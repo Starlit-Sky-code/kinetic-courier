@@ -6,6 +6,19 @@
 
 ![预览](docs/preview.png)
 
+## 网页短片
+
+`promo.html`（就在本目录，和 `index.html` 并排）是一支 **15 幕**的网页短片（51KB 单文件）：
+全部由**文字 + Canvas/SVG 图形 + CSS 动画**构成，没有物理引擎、没有 iframe、没有任何外链。
+
+双击即开、离线可用；**点击 / 空格 / →** 前进，**←** 返回，**R** 重播。
+**最后一幕点「进入力学快递」，或点任意处 / 按 Enter，就直接跳进 `index.html` 开玩。**
+`?step=N` 跳到第 N 幕，`?auto=1` 自动播放（播完停在收尾，不会自动跳走）。
+
+![短片封面](docs/promo-cover.png)
+
+源码与校验在 `promo/`：`node promo/build.mjs` 重新构建出根目录的 `promo.html`，`node promo/verify.mjs` 逐幕校验（渲染 / 画框 / Canvas 尺寸 / 交互 / 收尾跳转 / 自包含）。
+
 ## 两种模式
 
 顶栏左上角切换：

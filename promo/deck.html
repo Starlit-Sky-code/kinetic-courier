@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>力学快递 · 让物理活起来</title>
+<style>
+/* SECTION: theme */
+:root{
+  --shell:#0d0b09;--surface:#15110d;--surface-2:#1e1813;--surface-3:#281f18;
+  --text:#f3ece0;--text-2:#ddd2c0;--text-mute:#8a7d6c;--text-faint:#4a4239;--rule:#2c251e;
+  --accent:#c2633a;--accent-2:#d97a4e;
+  --accent-soft:rgba(194,99,58,.14);--accent-glow:rgba(194,99,58,.45);--accent-line:rgba(194,99,58,.30);
+  --font-cn:"Noto Serif SC","Source Han Serif SC","Songti SC",serif;
+  --font-en:Georgia,"Times New Roman",serif;
+  --font-body:"Noto Sans SC","PingFang SC","Microsoft YaHei",-apple-system,sans-serif;
+  --font-mono:"JetBrains Mono","SF Mono",ui-monospace,Consolas,monospace;
+  --dur-fast:160ms;--dur-base:700ms;--dur-slow:1100ms;--dur-cine:1600ms;
+  --ease:cubic-bezier(.22,.61,.36,1);--ease-out:cubic-bezier(.16,1,.3,1);
+  --stage-w:1920px;--stage-h:1080px;
+}
+/* SECTION: base */
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--shell);font-family:var(--font-body);color:var(--text);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+body{display:flex;align-items:center;justify-content:center;cursor:pointer;}
+/* SECTION: stage */
+#stage-frame{position:relative;width:var(--stage-w);height:var(--stage-h);transform-origin:center center;background:radial-gradient(circle at 50% 58%,transparent 0%,rgba(0,0,0,.50) 100%),var(--shell);overflow:hidden;}
+#stage{position:absolute;inset:0;}
+.scene{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity var(--dur-slow) var(--ease);display:flex;align-items:center;justify-content:center;}
+.scene.active{opacity:1;visibility:visible;}
+/* SECTION: chrome */
+#chrome{position:fixed;left:0;right:0;bottom:0;z-index:100;opacity:0;transition:opacity 400ms var(--ease);pointer-events:none;}
+#chrome.show{opacity:1;pointer-events:auto;}
+#progress-track{height:3px;background:rgba(255,255,255,.06);position:relative;}
+#progress-fill{position:absolute;left:0;top:0;bottom:0;width:0%;background:var(--accent);transition:width 600ms var(--ease);}
+#hint{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);font-family:var(--font-mono);font-size:11px;color:var(--text-faint);letter-spacing:.15em;text-transform:uppercase;opacity:0;transition:opacity 600ms var(--ease);z-index:101;pointer-events:none;}
+#hint.show{opacity:.7;}
+#counter{position:fixed;top:24px;right:28px;font-family:var(--font-mono);font-size:12px;color:var(--text-faint);letter-spacing:.1em;opacity:0;transition:opacity 400ms var(--ease);z-index:101;pointer-events:none;}
+#chrome.show~#counter,#counter.show{opacity:.5;}
+/* SECTION: keyframes */
+@keyframes fadeUp{from{opacity:0;transform:translateY(28px);}to{opacity:1;transform:translateY(0);}}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+@keyframes glowPulse{0%,100%{opacity:.5;}50%{opacity:1;}}
+@keyframes drawLine{from{stroke-dashoffset:var(--len,1000);}to{stroke-dashoffset:0;}}
+@keyframes barGrow{from{transform:scaleY(0);}to{transform:scaleY(1);}}
+@keyframes breathe{0%,100%{opacity:.6;}50%{opacity:1;}}
+@keyframes strikeAnim{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+@keyframes opPkgFloat{0%{opacity:0;transform:translate(-220px,60px) rotate(-8deg);}20%{opacity:.9;}80%{opacity:.9;}100%{opacity:0;transform:translate(220px,-40px) rotate(8deg);}}
+/* SECTION: opener */
+.op-wrap{text-align:center;position:relative;}
+.op-eyebrow{font-family:var(--font-mono);font-size:14px;letter-spacing:.55em;color:var(--accent);text-transform:uppercase;margin-bottom:48px;opacity:0;}
+.scene.active .op-eyebrow{animation:fadeIn var(--dur-slow) var(--ease) 200ms forwards;}
+.op-title{font-family:var(--font-cn);font-size:156px;font-weight:700;letter-spacing:.05em;line-height:1.1;color:var(--text);position:relative;white-space:nowrap;}
+.op-title .ch{display:inline-block;opacity:0;transform:translateY(40px);}
+.scene.active .op-title .ch{animation:fadeUp var(--dur-cine) var(--ease) forwards;}
+.op-title .accent-ch{color:var(--accent);}
+.op-sub{font-family:var(--font-cn);font-size:44px;font-weight:300;letter-spacing:.18em;color:var(--text-2);margin-top:36px;opacity:0;}
+.scene.active .op-sub{animation:fadeUp var(--dur-slow) var(--ease) 900ms forwards;}
+.op-tagline{font-size:20px;color:var(--text-mute);margin-top:28px;letter-spacing:.08em;opacity:0;}
+.scene.active .op-tagline{animation:fadeUp var(--dur-slow) var(--ease) 1400ms forwards;}
+.op-glow{position:absolute;left:50%;top:50%;width:900px;height:900px;transform:translate(-50%,-50%);background:radial-gradient(circle,var(--accent-soft) 0%,transparent 60%);opacity:0;}
+.scene.active .op-glow{animation:fadeIn var(--dur-cine) var(--ease) 300ms forwards;}
+.op-pkg{position:absolute;width:34px;height:34px;background:var(--accent);border:1px solid var(--accent-2);opacity:0;}
+.scene.active .op-pkg{animation:opPkgFloat 6s var(--ease) 1100ms infinite;}
+/* SECTION: pain */
+.pp-wrap{text-align:center;max-width:1500px;}
+.pp-formula{font-family:var(--font-en);font-size:72px;font-style:italic;color:var(--text-faint);letter-spacing:.02em;opacity:0;white-space:nowrap;}
+.scene.active .pp-formula{animation:fadeIn var(--dur-slow) var(--ease) 200ms forwards;}
+.pp-formula .strike{display:inline-block;position:relative;}
+.pp-formula .strike::after{content:"";position:absolute;left:-4%;right:-4%;top:52%;height:3px;background:var(--accent);transform:scaleX(0);transform-origin:left;}
+.scene.active .pp-formula .strike::after{animation:strikeAnim 1.2s var(--ease) 1.2s forwards;}
+.pp-q{font-family:var(--font-cn);font-size:70px;font-weight:600;color:var(--text);margin-top:56px;line-height:1.45;opacity:0;}
+.scene.active .pp-q{animation:fadeUp var(--dur-slow) var(--ease) 700ms forwards;}
+.pp-q .hl{color:var(--accent);}
+.pp-hint{font-size:20px;color:var(--text-mute);margin-top:36px;line-height:1.7;opacity:0;letter-spacing:.04em;}
+.scene.active .pp-hint{animation:fadeUp var(--dur-slow) var(--ease) 1100ms forwards;}
+/* SECTION: canvas */
+.gp-stage{position:relative;width:1720px;height:780px;}
+canvas[id^="gpCanvas"]{position:absolute;inset:0;width:100%;height:100%;}
+.gp-caption{position:absolute;left:0;top:-76px;font-family:var(--font-cn);font-size:54px;font-weight:600;color:var(--text);letter-spacing:.02em;opacity:0;transform:translateY(20px);white-space:nowrap;}
+.scene.active .gp-caption{animation:fadeUp var(--dur-base) var(--ease) 150ms forwards;}
+.gp-caption .hl{color:var(--accent);}
+.gp-tag{position:absolute;right:0;top:-60px;font-family:var(--font-mono);font-size:13px;letter-spacing:.2em;color:var(--text-mute);text-transform:uppercase;opacity:0;}
+.scene.active .gp-tag{animation:fadeIn var(--dur-base) var(--ease) 300ms forwards;}
+/* SECTION: knowledge */
+.kn-head{text-align:center;margin-bottom:60px;}
+.kn-eyebrow{font-family:var(--font-mono);font-size:14px;letter-spacing:.5em;color:var(--accent);text-transform:uppercase;margin-bottom:24px;opacity:0;}
+.scene.active .kn-eyebrow{animation:fadeIn var(--dur-base) var(--ease) 100ms forwards;}
+.kn-title{font-family:var(--font-cn);font-size:72px;font-weight:600;color:var(--text);letter-spacing:.03em;opacity:0;white-space:nowrap;}
+.scene.active .kn-title{animation:fadeUp var(--dur-slow) var(--ease) 300ms forwards;}
+.kn-pair{display:flex;gap:40px;align-items:stretch;}
+.kn-card{width:460px;padding:44px 40px;background:var(--surface-2);border:1px solid var(--rule);border-radius:2px;opacity:0;transform:translateY(30px);}
+.scene.active .kn-card{animation:fadeUp var(--dur-slow) var(--ease) forwards;}
+.kn-card .num{font-family:var(--font-en);font-style:italic;font-size:68px;color:var(--accent);line-height:1;margin-bottom:18px;}
+.kn-card .name{font-family:var(--font-cn);font-size:34px;font-weight:600;color:var(--text);margin-bottom:14px;}
+.kn-card .desc{font-size:19px;line-height:1.8;color:var(--text-mute);}
+.kn-svg{width:100%;height:170px;margin-top:28px;}
+/* SECTION: innovation */
+.in-wrap{width:1640px;text-align:center;}
+.in-title{font-family:var(--font-cn);font-size:64px;font-weight:600;color:var(--text);margin-bottom:44px;opacity:0;line-height:1.4;}
+.scene.active .in-title{animation:fadeUp var(--dur-slow) var(--ease) 150ms forwards;}
+.in-title .hl{color:var(--accent);}
+.in-paths{width:100%;height:340px;margin:0 auto;}
+/* SECTION: students */
+.st-wrap{max-width:1500px;text-align:center;}
+.st-eyebrow{font-family:var(--font-mono);font-size:14px;letter-spacing:.5em;color:var(--accent);text-transform:uppercase;margin-bottom:36px;opacity:0;}
+.scene.active .st-eyebrow{animation:fadeIn var(--dur-base) var(--ease) 100ms forwards;}
+.st-line{font-family:var(--font-cn);font-size:70px;font-weight:600;line-height:1.4;color:var(--text);opacity:0;}
+.scene.active .st-line{animation:fadeUp var(--dur-slow) var(--ease) 350ms forwards;}
+.st-line .hl{color:var(--accent);}
+.st-sub{font-size:22px;color:var(--text-mute);margin-top:32px;line-height:1.7;opacity:0;}
+.scene.active .st-sub{animation:fadeUp var(--dur-slow) var(--ease) 800ms forwards;}
+.st-cycle{display:flex;align-items:center;justify-content:center;gap:24px;margin-top:50px;}
+.st-cycle .node{width:140px;height:140px;border:1px solid var(--rule);border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--font-cn);font-size:26px;color:var(--text-2);background:var(--surface);opacity:0;transform:scale(.8);transition:border-color .4s,color .4s,box-shadow .4s;}
+.scene.active .st-cycle .node{animation:fadeUp var(--dur-base) var(--ease) forwards;}
+.st-cycle .node.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 40px var(--accent-soft);}
+.st-cycle .arrow{width:48px;height:2px;background:var(--accent-line);position:relative;}
+.st-cycle .arrow::after{content:"";position:absolute;right:-2px;top:-5px;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:10px solid var(--accent-line);}
+/* SECTION: schools */
+.sc-wrap{max-width:1500px;text-align:center;}
+.sc-eyebrow{font-family:var(--font-mono);font-size:14px;letter-spacing:.5em;color:var(--accent);text-transform:uppercase;margin-bottom:36px;opacity:0;}
+.scene.active .sc-eyebrow{animation:fadeIn var(--dur-base) var(--ease) 100ms forwards;}
+.sc-line{font-family:var(--font-cn);font-size:68px;font-weight:600;line-height:1.4;color:var(--text);opacity:0;}
+.scene.active .sc-line{animation:fadeUp var(--dur-slow) var(--ease) 350ms forwards;}
+.sc-line .hl{color:var(--accent);}
+.sc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:50px;}
+.sc-cell{padding:40px 32px;background:var(--surface-2);border:1px solid var(--rule);border-radius:2px;opacity:0;transform:translateY(30px);}
+.scene.active .sc-cell{animation:fadeUp var(--dur-slow) var(--ease) forwards;}
+.sc-cell .ic{width:48px;height:48px;margin-bottom:20px;}
+.sc-cell .t{font-family:var(--font-cn);font-size:28px;font-weight:600;color:var(--text);margin-bottom:12px;}
+.sc-cell .d{font-size:17px;line-height:1.75;color:var(--text-mute);}
+/* SECTION: a11y */
+@media (prefers-reduced-motion: reduce){
+  #stage *{animation-duration:.001s!important;animation-delay:0s!important;transition-duration:.001s!important;}
+}
+html.freeze body{cursor:default;}
+html.freeze #hint,html.freeze #counter,html.freeze #chrome{display:none;}
+
+/* SECTION: upload */
+.up-wrap{width:1560px;}
+.up-head{text-align:center;margin-bottom:64px;}
+.up-eyebrow{font-family:var(--font-mono);font-size:14px;letter-spacing:.5em;color:var(--accent);text-transform:uppercase;margin-bottom:26px;opacity:0;}
+.scene.active .up-eyebrow{animation:fadeIn var(--dur-base) var(--ease) 100ms forwards;}
+.up-title{font-family:var(--font-cn);font-size:64px;font-weight:600;color:var(--text);letter-spacing:.02em;opacity:0;}
+.scene.active .up-title{animation:fadeUp var(--dur-slow) var(--ease) 250ms forwards;}
+.up-title .hl{color:var(--accent);}
+.up-body{display:flex;align-items:center;justify-content:center;gap:44px;}
+.up-paper{width:880px;padding:36px 40px;background:var(--surface-2);border:1px solid var(--rule);opacity:0;transform:translateY(24px);}
+.scene.active .up-paper{animation:fadeUp var(--dur-slow) var(--ease) 400ms forwards;}
+.up-paper-head{display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono);font-size:14px;letter-spacing:.2em;color:var(--text-mute);text-transform:uppercase;margin-bottom:26px;}
+.up-chip{padding:6px 14px;border:1px solid var(--rule);color:var(--text-mute);font-size:13px;letter-spacing:.1em;}
+.up-problem{font-family:var(--font-cn);font-size:26px;line-height:1.9;color:var(--text-2);}
+.up-actions{display:flex;gap:14px;margin-top:32px;}
+.up-btn{font-family:var(--font-body);font-size:18px;padding:14px 24px;border:1px solid var(--rule);color:var(--text-mute);}
+.up-btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);}
+.up-arrow{font-family:var(--font-en);font-size:54px;color:var(--accent);opacity:0;}
+.scene.active .up-arrow{animation:fadeIn var(--dur-base) var(--ease) 900ms forwards;}
+.up-result{width:520px;opacity:0;transform:translateY(24px);}
+.scene.active .up-result{animation:fadeUp var(--dur-slow) var(--ease) 1000ms forwards;}
+.up-type{font-family:var(--font-mono);font-size:18px;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;margin-bottom:26px;}
+.up-given{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.up-given .gi{border:1px solid var(--rule);padding:20px 22px;}
+.up-given .gi b{display:block;font-family:var(--font-en);font-style:italic;font-size:26px;color:var(--accent);margin-bottom:8px;}
+.up-given .gi span{font-family:var(--font-mono);font-size:22px;color:var(--text-2);}
+.up-note{margin-top:26px;font-size:18px;line-height:1.8;color:var(--text-mute);}
+
+/* SECTION: model */
+.md-wrap{width:1640px;}
+.md-head{text-align:center;margin-bottom:56px;}
+.md-eyebrow{font-family:var(--font-mono);font-size:14px;letter-spacing:.5em;color:var(--accent);text-transform:uppercase;margin-bottom:24px;opacity:0;}
+.scene.active .md-eyebrow{animation:fadeIn var(--dur-base) var(--ease) 100ms forwards;}
+.md-title{font-family:var(--font-cn);font-size:62px;font-weight:600;color:var(--text);opacity:0;}
+.scene.active .md-title{animation:fadeUp var(--dur-slow) var(--ease) 250ms forwards;}
+.md-title .hl{color:var(--accent);}
+.md-flow{display:flex;align-items:center;justify-content:center;gap:0;}
+.md-node{width:250px;padding:26px 22px;border:1px solid var(--rule);background:var(--surface-2);text-align:center;opacity:0;transform:translateY(18px);}
+.scene.active .md-node{animation:fadeUp var(--dur-base) var(--ease) forwards;}
+.md-node b{display:block;font-family:var(--font-cn);font-size:26px;font-weight:600;color:var(--text);margin-bottom:10px;}
+.md-node span{font-family:var(--font-mono);font-size:18px;color:var(--text-mute);line-height:1.6;display:block;}
+.md-node.on{border-color:var(--accent);box-shadow:0 0 40px var(--accent-soft);}
+.md-node.on b{color:var(--accent);}
+.md-arrow{width:46px;text-align:center;font-family:var(--font-en);font-size:30px;line-height:1;color:var(--accent);opacity:0;}
+.scene.active .md-arrow{animation:fadeIn var(--dur-fast) var(--ease) forwards;}
+.md-arrow::after{content:"→";}
+.md-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:46px;}
+.md-step{padding:24px 24px 26px;border-top:2px solid var(--rule);opacity:0;transform:translateY(16px);}
+.scene.active .md-step{animation:fadeUp var(--dur-base) var(--ease) forwards;}
+.md-step i{display:block;font-family:var(--font-mono);font-style:normal;font-size:13px;letter-spacing:.2em;color:var(--text-mute);margin-bottom:12px;}
+.md-step b{display:block;font-family:var(--font-cn);font-size:24px;color:var(--text);margin-bottom:10px;}
+.md-step span{display:block;font-size:18px;line-height:1.7;color:var(--text-mute);}
+.md-step.hl-step{border-top-color:var(--accent);}
+.md-step.hl-step i{color:var(--accent);}
+.md-step .fml{font-family:var(--font-en);font-style:italic;font-size:20px;color:var(--accent);line-height:1.5;}
+.md-note{text-align:center;margin-top:44px;font-family:var(--font-mono);font-size:18px;letter-spacing:.1em;color:var(--text-mute);opacity:0;}
+.scene.active .md-note{animation:fadeIn var(--dur-slow) var(--ease) 1900ms forwards;}
+
+.cl-cta{margin-top:64px;opacity:0;transform:translateY(16px);}
+.scene.active .cl-cta{animation:fadeUp var(--dur-slow) var(--ease) 2000ms forwards;}
+.cta-btn{display:inline-block;font-family:var(--font-mono);font-size:22px;letter-spacing:.14em;padding:20px 46px;color:var(--accent);border:1px solid var(--accent);text-decoration:none;transition:background .4s var(--ease),box-shadow .4s var(--ease);}
+.cta-btn:hover{background:var(--accent-soft);box-shadow:0 0 48px var(--accent-soft);}
+.cta-hint{margin-top:22px;font-family:var(--font-mono);font-size:14px;letter-spacing:.2em;color:var(--text-faint);}
+/* SECTION: closing */
+.cl-wrap{text-align:center;position:relative;}
+.cl-eyebrow{font-family:var(--font-mono);font-size:15px;letter-spacing:.5em;color:var(--accent);text-transform:uppercase;margin-bottom:44px;opacity:0;}
+.scene.active .cl-eyebrow{animation:fadeIn var(--dur-slow) var(--ease) 200ms forwards;}
+.cl-title{font-family:var(--font-cn);font-size:128px;font-weight:700;letter-spacing:.06em;color:var(--text);opacity:0;white-space:nowrap;}
+.scene.active .cl-title{animation:fadeUp var(--dur-cine) var(--ease) 500ms forwards;}
+.cl-title .hl{color:var(--accent);}
+.cl-sub{font-family:var(--font-cn);font-size:40px;font-weight:300;letter-spacing:.18em;color:var(--text-2);margin-top:44px;opacity:0;}
+.scene.active .cl-sub{animation:fadeUp var(--dur-slow) var(--ease) 1200ms forwards;}
+.cl-glow{position:absolute;left:50%;top:50%;width:1100px;height:1100px;transform:translate(-50%,-50%);background:radial-gradient(circle,var(--accent-soft) 0%,transparent 55%);opacity:0;}
+.scene.active .cl-glow{animation:fadeIn var(--dur-cine) var(--ease) 300ms forwards;}
+</style>
+</head>
+<body>
+<!-- SECTION: stage -->
+<div id="stage-frame">
+<div id="stage">
+
+  <!-- step 0: 开场 -->
+  <div class="scene" data-step="0" id="s0">
+    <div class="op-glow"></div>
+    <div class="op-wrap">
+      <div class="op-eyebrow">A Physics Sandbox Puzzle</div>
+      <div class="op-title" id="opTitle"></div>
+      <div class="op-sub">让物理，活起来</div>
+      <div class="op-tagline">一款沙盒解谜游戏 — 用力学原理，把包裹送到终点</div>
+    </div>
+    <div class="op-pkg"></div>
+  </div>
+
+  <!-- step 1: 痛点 -->
+  <div class="scene" data-step="1" id="s1">
+    <div class="pp-wrap">
+      <div class="pp-formula"><span class="strike">F = m·a&emsp;&emsp;E = ½mv²&emsp;&emsp;μ = F/N</span></div>
+      <div class="pp-q">公式背得滚瓜烂熟，<br>遇到真实问题，却<span class="hl">不知从何下手</span>。</div>
+      <div class="pp-hint">传统物理教学重推导、轻应用。学生记住了公式，却没有建立起物理直觉。<br>如果物理可以亲手摆弄呢？</div>
+    </div>
+  </div>
+
+  <!-- step 2: 预算与规则 -->
+  <div class="scene" data-step="2" id="s2">
+    <div class="gp-stage">
+      <div class="gp-caption">给你<span class="hl">有限预算</span>，把包裹送达</div>
+      <div class="gp-tag">Budget · Sandbox</div>
+      <canvas id="gpCanvas2"></canvas>
+    </div>
+  </div>
+
+  <!-- step 3: 斜面 -->
+  <div class="scene" data-step="3" id="s3">
+    <div class="gp-stage">
+      <div class="gp-caption">摆一个<span class="hl">斜面</span> — 包裹滑下，重力做功</div>
+      <div class="gp-tag">Incline · Gravity</div>
+      <canvas id="gpCanvas3"></canvas>
+    </div>
+  </div>
+
+  <!-- step 4: 传送带 -->
+  <div class="scene" data-step="4" id="s4">
+    <div class="gp-stage">
+      <div class="gp-caption">铺一条<span class="hl">传送带</span> — 包裹匀速前行</div>
+      <div class="gp-tag">Conveyor · Uniform Motion</div>
+      <canvas id="gpCanvas4"></canvas>
+    </div>
+  </div>
+
+  <!-- step 5: 完整关卡 -->
+  <div class="scene" data-step="5" id="s5">
+    <div class="gp-stage">
+      <div class="gp-caption">组合机关 — 设计你的<span class="hl">完整关卡</span></div>
+      <div class="gp-tag">Complete Level</div>
+      <canvas id="gpCanvas5"></canvas>
+    </div>
+  </div>
+
+  <!-- step 6: 知识总览 -->
+  <div class="scene" data-step="6" id="s6">
+    <div>
+      <div class="kn-head">
+        <div class="kn-eyebrow">Physics Inside</div>
+        <div class="kn-title">每一关，都是一堂<span style="color:var(--accent)">看得见</span>的物理课</div>
+      </div>
+      <div style="display:flex;justify-content:center;gap:60px;margin-top:20px;">
+        <div style="text-align:center;opacity:0;" class="kv-item">
+          <div style="font-family:var(--font-en);font-style:italic;font-size:42px;color:var(--accent);">01</div>
+          <div style="font-size:18px;color:var(--text-mute);margin-top:8px;">力与运动</div>
+        </div>
+        <div style="text-align:center;opacity:0;" class="kv-item">
+          <div style="font-family:var(--font-en);font-style:italic;font-size:42px;color:var(--accent);">02</div>
+          <div style="font-size:18px;color:var(--text-mute);margin-top:8px;">能量守恒</div>
+        </div>
+        <div style="text-align:center;opacity:0;" class="kv-item">
+          <div style="font-family:var(--font-en);font-style:italic;font-size:42px;color:var(--accent);">03</div>
+          <div style="font-size:18px;color:var(--text-mute);margin-top:8px;">摩擦</div>
+        </div>
+        <div style="text-align:center;opacity:0;" class="kv-item">
+          <div style="font-family:var(--font-en);font-style:italic;font-size:42px;color:var(--accent);">04</div>
+          <div style="font-size:18px;color:var(--text-mute);margin-top:8px;">杠杆</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- step 7: 知识卡 — 力与运动 + 能量守恒 -->
+  <div class="scene" data-step="7" id="s7">
+    <div class="kn-pair">
+      <div class="kn-card" style="animation-delay:150ms">
+        <div class="num">01</div>
+        <div class="name">力与运动</div>
+        <div class="desc">斜面角度决定包裹的加速度。重力沿斜面分解，角度越大，下滑越快。</div>
+        <svg class="kn-svg" viewBox="0 0 380 170"><defs><marker id="arrA" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#c2633a"/></marker></defs><g id="svgForce"></g></svg>
+      </div>
+      <div class="kn-card" style="animation-delay:350ms">
+        <div class="num">02</div>
+        <div class="name">能量守恒</div>
+        <div class="desc">势能、动能、弹性势能此消彼长。系统总能量始终不变，只是形态在转换。</div>
+        <svg class="kn-svg" viewBox="0 0 380 170"><g id="svgEnergy"></g></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- step 8: 知识卡 — 摩擦 + 杠杆 -->
+  <div class="scene" data-step="8" id="s8">
+    <div class="kn-pair">
+      <div class="kn-card" style="animation-delay:150ms">
+        <div class="num">03</div>
+        <div class="name">摩擦</div>
+        <div class="desc">摩擦系数影响滑行距离。粗糙面减速、光滑面加速，让解法充满策略性。</div>
+        <svg class="kn-svg" viewBox="0 0 380 170"><defs><marker id="arrB" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#c2633a"/></marker></defs><g id="svgFriction"></g></svg>
+      </div>
+      <div class="kn-card" style="animation-delay:350ms">
+        <div class="num">04</div>
+        <div class="name">杠杆</div>
+        <div class="desc">力臂越长，撬动力越大。找到支点的最佳位置，用最小成本完成任务。</div>
+        <svg class="kn-svg" viewBox="0 0 380 170"><defs><marker id="arrC" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#c2633a"/></marker></defs><g id="svgLever"></g></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- step 9: 解法多样性 -->
+  <div class="scene" data-step="9" id="s9">
+    <div class="in-wrap">
+      <div class="in-title">沙盒解谜，没有标准答案<br>同一关，<span class="hl">无数种解法</span></div>
+      <svg class="in-paths" viewBox="0 0 1640 340"><defs><marker id="arrP" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#c2633a"/></marker></defs><g id="svgPaths"></g></svg>
+    </div>
+  </div>
+
+  <!-- step 10: 致学生 -->
+  <div class="scene" data-step="10" id="s10">
+    <div class="st-wrap">
+      <div class="st-eyebrow">For Students</div>
+      <div class="st-line">你不是在背公式，<br>你是在<span class="hl">做实验</span></div>
+      <div class="st-sub">每一次摆放、失败、优化，都是一次真正的物理探索。试错不是浪费时间，而是理解世界的方式。</div>
+      <div class="st-cycle" id="stCycle">
+        <div class="node">摆放</div>
+        <div class="arrow"></div>
+        <div class="node">运行</div>
+        <div class="arrow"></div>
+        <div class="node">失败</div>
+        <div class="arrow"></div>
+        <div class="node">优化</div>
+        <div class="arrow"></div>
+        <div class="node">成功</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- step 11: 致学校 -->
+  <div class="scene" data-step="11" id="s11">
+    <div class="sc-wrap">
+      <div class="sc-eyebrow">For Schools</div>
+      <div class="sc-line">浏览器打开即用，<span class="hl">零安装、零维护</span></div>
+      <div class="sc-grid">
+        <div class="sc-cell" style="animation-delay:200ms">
+          <svg class="ic" viewBox="0 0 48 48" fill="none" stroke="var(--accent)" stroke-width="2"><rect x="6" y="10" width="36" height="26" rx="2"/><path d="M6 16l18 12 18-12"/></svg>
+          <div class="t">关卡可量化</div>
+          <div class="d">每关绑定物理知识点与成本指标，学习目标清晰可追踪。</div>
+        </div>
+        <div class="sc-cell" style="animation-delay:400ms">
+          <svg class="ic" viewBox="0 0 48 48" fill="none" stroke="var(--accent)" stroke-width="2"><circle cx="24" cy="24" r="16"/><path d="M24 12v12l8 5"/></svg>
+          <div class="t">解法可回放</div>
+          <div class="d">学生的每次解法都能保存回放，便于课堂讲解与复盘。</div>
+        </div>
+        <div class="sc-cell" style="animation-delay:600ms">
+          <svg class="ic" viewBox="0 0 48 48" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M8 40h32M12 40V20M20 40V14M28 40V24M36 40V18"/></svg>
+          <div class="t">成果可评估</div>
+          <div class="d">材料成本、通关时间、创新度，多维度评估学习成效。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- step 12: 上传题目 -->
+  <div class="scene" data-step="12" id="s12">
+    <div class="up-wrap">
+      <div class="up-head">
+        <div class="up-eyebrow">Learn · Input</div>
+        <div class="up-title">题目丢进来 — <span class="hl">文字、截图都行</span></div>
+      </div>
+      <div class="up-body">
+        <div class="up-paper">
+          <div class="up-paper-head"><span>题目原文</span><span class="up-chip">粘贴文本 / 上传图片</span></div>
+          <div class="up-problem">质量 m = 1.0 kg 的物块，从倾角 θ ≈ 30° 的斜面顶端由静止释放。斜面与物块之间的动摩擦因数 μ = 0.15。求物块沿斜面下滑的加速度 a，以及 2.0 s 后的速度 v。</div>
+          <div class="up-actions">
+            <span class="up-btn">上传题目图片</span>
+            <span class="up-btn on">识别题目并生成演示</span>
+          </div>
+        </div>
+        <div class="up-arrow">→</div>
+        <div class="up-result">
+          <div class="up-type">匹配题型 · 力学 / 斜面匀加速</div>
+          <div class="up-given">
+            <div class="gi"><b>m</b><span>1.0 kg</span></div>
+            <div class="gi"><b>θ</b><span>≈ 30°</span></div>
+            <div class="gi"><b>μ</b><span>0.15</span></div>
+            <div class="gi"><b>v₀</b><span>0</span></div>
+          </div>
+          <div class="up-note">已知量抽出来放进参数栏 —— 再往下才是建模</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- step 13: 分析建模 -->
+  <div class="scene" data-step="13" id="s13">
+    <div class="md-wrap">
+      <div class="md-head">
+        <div class="md-eyebrow">Learn · Model</div>
+        <div class="md-title">题目 → <span class="hl">关卡</span> → 引擎先验一遍</div>
+      </div>
+      <div class="md-flow">
+        <div class="md-node" style="animation-delay:150ms"><b>题目</b><span>文字或截图</span></div>
+        <div class="md-arrow" style="animation-delay:250ms"></div>
+        <div class="md-node" style="animation-delay:350ms"><b>已知量</b><span>m / θ / μ / v₀</span></div>
+        <div class="md-arrow" style="animation-delay:450ms"></div>
+        <div class="md-node" style="animation-delay:550ms"><b>装置与场地</b><span>斜面 · 挡板 · 小球</span></div>
+        <div class="md-arrow" style="animation-delay:650ms"></div>
+        <div class="md-node" style="animation-delay:750ms"><b>关卡 JSON</b><span>10 个字段</span></div>
+        <div class="md-arrow" style="animation-delay:850ms"></div>
+        <div class="md-node on" style="animation-delay:950ms"><b>仿真校验</b><span>球没到终点就重来</span></div>
+      </div>
+      <div class="md-steps">
+        <div class="md-step" style="animation-delay:1150ms"><i>STEP 1</i><b>受力分解</b><span>mg、N、f 画在同一张图上</span></div>
+        <div class="md-step" style="animation-delay:1300ms"><i>STEP 2</i><b>沿斜面求 a</b><span>演示随步骤推进</span></div>
+        <div class="md-step" style="animation-delay:1450ms"><i>STEP 3</i><b>2.0 s 后的 v</b><span>曲线与读数同步</span></div>
+        <div class="md-step hl-step" style="animation-delay:1600ms"><i>STEP 4</i><b>结论与公式</b><span class="fml">a = g(sinθ − μcosθ) ≈ 3.62 m/s²</span></div>
+      </div>
+      <div class="md-note">3 道内置题型 × 4 步讲解 · 6 个 MCP 工具负责「题目 → 关卡」的生成与校验</div>
+    </div>
+  </div>
+
+  <!-- step 14: 收尾 -->
+  <div class="scene" data-step="14" id="s14">
+    <div class="cl-glow"></div>
+    <div class="cl-wrap">
+      <div class="cl-eyebrow">Mechanics Express</div>
+      <div class="cl-title">力学<span class="hl">快递</span></div>
+      <div class="cl-sub">此刻，就在这里</div>
+      <div class="cl-cta">
+        <a class="cta-btn" href="index.html">进入力学快递&nbsp;→</a>
+        <div class="cta-hint">点击任意处 / Enter 也可以进入</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+<!-- SECTION: chrome -->
+<div id="chrome"><div id="progress-track"><div id="progress-fill"></div></div></div>
+<div id="hint">点击 / → 推进 · ← 返回 · R 重播</div>
+<div id="counter"><span id="curStep">01</span> / <span id="totalStep">15</span></div>
+
+<script>
+/* SECTION: engine */
+var TOTAL=15,step=0;
+var scenes=Array.from(document.querySelectorAll('.scene'));
+var fill=document.getElementById('progress-fill');
+var counterEl=document.getElementById('curStep');
+var chromeEl=document.getElementById('chrome');
+var hintEl=document.getElementById('hint');
+function render(){
+  for(var i=0;i<scenes.length;i++) scenes[i].classList.toggle('active',Number(scenes[i].dataset.step)===step);
+  fill.style.width=((step+1)/TOTAL*100)+'%';
+  counterEl.textContent=String(step+1).padStart(2,'0');
+  var ts=document.getElementById('totalStep');if(ts)ts.textContent=String(TOTAL);
+  var last=(step===TOTAL-1);
+  hintEl.textContent=last?'点击 / Enter 进入力学快递':'点击 / → 推进 · ← 返回 · R 重播';
+  document.body.style.cursor=last?'default':'pointer';
+  onStepEnter(step);
+}
+function enterGame(){location.href='index.html';}
+function next(){if(step<TOTAL-1){step++;render();}else{enterGame();}}
+function prev(){if(step>0){step--;render();}}
+function replay(){step=0;render();}
+function fitStage(){var f=document.getElementById('stage-frame');var s=Math.min(window.innerWidth/1920,window.innerHeight/1080);f.style.transform='scale('+s+')';}
+window.addEventListener('resize',fitStage);fitStage();
+var chromeTimer;
+function showChrome(){chromeEl.classList.add('show');hintEl.classList.add('show');clearTimeout(chromeTimer);chromeTimer=setTimeout(function(){chromeEl.classList.remove('show');hintEl.classList.remove('show');},2600);}
+document.addEventListener('click',function(e){if(e.target.closest('#chrome'))return;next();showChrome();});
+document.addEventListener('mousemove',showChrome);
+document.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key===' '||e.key==='Enter'){e.preventDefault();next();showChrome();}else if(e.key==='ArrowLeft'){prev();showChrome();}else if(e.key==='r'||e.key==='R'){replay();showChrome();}});
+/* SECTION: title */
+function buildTitle(el,text,accentIdx){el.innerHTML='';for(var i=0;i<text.length;i++){var s=document.createElement('span');s.className='ch'+(i===accentIdx?' accent-ch':'');s.textContent=text[i];s.style.animationDelay=(300+i*120)+'ms';el.appendChild(s);}}
+buildTitle(document.getElementById('opTitle'),'力学快递',2);
+/* SECTION: knowledge-overview-anim */
+function animOverview(){
+  var items=document.querySelectorAll('.kv-item');
+  for(var i=0;i<items.length;i++){
+    (function(el,delay){
+      el.style.opacity='0';el.style.transform='translateY(20px)';
+      setTimeout(function(){el.style.transition='opacity .8s ease, transform .8s ease';el.style.opacity='1';el.style.transform='translateY(0)';},delay);
+    })(items[i],400+i*200);
+  }
+}
+/* SECTION: canvas-globals */
+var AC='#c2633a',AC2='#d97a4e',MU='#8a7d6c',RU='#2c251e',S2='#1e1813',S3='#281f18';
+function setupCanvas(id){var c=document.getElementById(id);if(!c)return null;var dpr=Math.min(window.devicePixelRatio||1,2);/* 用布局尺寸：getBoundingClientRect 会被舞台 scale 污染，画出来会糊 */var w=c.offsetWidth||1720,h=c.offsetHeight||780;c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);var ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return{c:c,ctx:ctx,w:w,h:h};}
+var animId=null;function stopAnim(){if(animId){cancelAnimationFrame(animId);animId=null;}}
+function drawGround(ctx,w,by){ctx.strokeStyle=RU;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,by);ctx.lineTo(w,by);ctx.stroke();ctx.strokeStyle='rgba(138,125,108,.10)';for(var x=0;x<w;x+=28){ctx.beginPath();ctx.moveTo(x,by);ctx.lineTo(x-10,by+14);ctx.stroke();}}
+function drawPkg(ctx,x,y,r,rot){ctx.save();ctx.translate(x,y);ctx.rotate(rot||0);var g=ctx.createRadialGradient(0,0,0,0,0,r*2.4);g.addColorStop(0,'rgba(194,99,58,.28)');g.addColorStop(1,'rgba(194,99,58,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r*2.4,0,Math.PI*2);ctx.fill();ctx.fillStyle=AC;ctx.fillRect(-r,-r,r*2,r*2);ctx.strokeStyle=AC2;ctx.lineWidth=1.5;ctx.strokeRect(-r,-r,r*2,r*2);ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-r,0);ctx.lineTo(r,0);ctx.moveTo(0,-r);ctx.lineTo(0,r);ctx.stroke();ctx.restore();}
+function drawFlag(ctx,x,by){ctx.strokeStyle=AC;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x,by);ctx.lineTo(x,by-56);ctx.stroke();ctx.fillStyle=AC;ctx.beginPath();ctx.moveTo(x+1,by-56);ctx.lineTo(x+32,by-47);ctx.lineTo(x+1,by-38);ctx.closePath();ctx.fill();ctx.fillStyle=MU;ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillText('GOAL',x+16,by-62);}
+/* SECTION: arrow-canvas — 统一的 Canvas 箭头 */
+function drawArrow(ctx,x1,y1,x2,y2,color,lw,headLen){
+  var a=Math.atan2(y2-y1,x2-x1);
+  ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.fillStyle=color;ctx.beginPath();
+  ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-headLen*Math.cos(a-Math.PI/7),y2-headLen*Math.sin(a-Math.PI/7));
+  ctx.lineTo(x2-headLen*Math.cos(a+Math.PI/7),y2-headLen*Math.sin(a+Math.PI/7));
+  ctx.closePath();ctx.fill();
+}
+function drawDashedArrow(ctx,x1,y1,x2,y2,color,lw,headLen){
+  var a=Math.atan2(y2-y1,x2-x1);
+  ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.lineCap='round';ctx.setLineDash([10,8]);
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.setLineDash([]);ctx.fillStyle=color;ctx.beginPath();
+  ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-headLen*Math.cos(a-Math.PI/7),y2-headLen*Math.sin(a-Math.PI/7));
+  ctx.lineTo(x2-headLen*Math.cos(a+Math.PI/7),y2-headLen*Math.sin(a+Math.PI/7));
+  ctx.closePath();ctx.fill();
+}
+function drawPulseArrow(ctx,x1,y1,x2,y2,t){
+  var dashLen=20,cycle=t%60,off;
+  if(cycle<30)off=cycle/30*dashLen*2;else off=(60-cycle)/30*dashLen*2;
+  ctx.save();ctx.strokeStyle=AC;ctx.lineWidth=3;ctx.lineCap='round';
+  ctx.setLineDash([dashLen,dashLen]);ctx.lineDashOffset=-off;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.setLineDash([]);
+  var a=Math.atan2(y2-y1,x2-x1);
+  ctx.fillStyle=AC;ctx.beginPath();ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-14*Math.cos(a-Math.PI/7),y2-14*Math.sin(a-Math.PI/7));
+  ctx.lineTo(x2-14*Math.cos(a+Math.PI/7),y2-14*Math.sin(a+Math.PI/7));
+  ctx.closePath();ctx.fill();ctx.restore();
+}
+/* SECTION: anim-step2-budget */
+function animStep2(){
+  var cv=setupCanvas('gpCanvas2');if(!cv)return;
+  var ctx=cv.ctx,w=cv.w,h=cv.h,by=h-150,pkgX=180,goalX=w-140,t=0;
+  var tools=[{x:w*0.30,label:'斜面',cost:'60 单位'},{x:w*0.50,label:'弹簧',cost:'46 单位'},{x:w*0.70,label:'传送带',cost:'40 单位'}];
+  function frame(){
+    ctx.clearRect(0,0,w,h);drawGround(ctx,w,by);
+    var bob=Math.sin(t*0.04)*3;
+    drawPkg(ctx,pkgX,by-38+bob,34,0);
+    drawFlag(ctx,goalX,by);
+    drawPulseArrow(ctx,pkgX+70,by-92,goalX-90,by-92,t);
+    ctx.textAlign='center';
+    ctx.font='bold 44px "JetBrains Mono",monospace';ctx.fillStyle='#ddd2c0';
+    ctx.fillText('预算  200 单位',w/2,by-34);
+    ctx.font='20px "Noto Sans SC",sans-serif';ctx.fillStyle='rgba(138,125,108,.8)';
+    ctx.fillText('购买机关组件，搭建运输路线',w/2,by+24);
+    for(var i=0;i<tools.length;i++){
+      var tc=tools[i];
+      ctx.fillStyle=S2;ctx.strokeStyle=RU;ctx.lineWidth=1;
+      ctx.fillRect(tc.x-110,300,220,96);ctx.strokeRect(tc.x-110,300,220,96);
+      ctx.font='bold 26px "Noto Sans SC",sans-serif';ctx.fillStyle='#ddd2c0';
+      ctx.fillText(tc.label,tc.x,348);
+      ctx.font='18px "JetBrains Mono",monospace';ctx.fillStyle=AC;
+      ctx.fillText(tc.cost,tc.x,378);
+    }
+    t++;animId=requestAnimationFrame(frame);
+  }
+  frame();
+}
+/* SECTION: anim-step3-incline */
+function animStep3(){
+  var cv=setupCanvas('gpCanvas3');if(!cv)return;
+  var ctx=cv.ctx,w=cv.w,h=cv.h,by=h-150;
+  var rtx=w*0.16,rty=by-440,rbx=w*0.80;
+  var ang=Math.atan2(by-rty,rbx-rtx),t=0,cyc=200;
+  function frame(){
+    ctx.clearRect(0,0,w,h);drawGround(ctx,w,by);
+    ctx.fillStyle=S2;ctx.strokeStyle=RU;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(rtx,rty);ctx.lineTo(rbx,by);ctx.lineTo(rtx,by);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle=AC;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(rtx,rty);ctx.lineTo(rbx,by);ctx.stroke();
+    ctx.strokeStyle='rgba(194,99,58,.4)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(rbx,by,54,Math.PI,Math.PI+ang,true);ctx.stroke();
+    ctx.fillStyle=MU;ctx.font='20px "JetBrains Mono",monospace';ctx.textAlign='center';
+    ctx.fillText('θ',rbx-46,by-18);
+    var raw=t%cyc,p=Math.min(1,raw/(cyc*0.6));
+    var ep=Math.sqrt(1-Math.pow(p-1,2));
+    var px=rtx+(rbx-rtx)*ep,py=rty+(by-rty)*ep;
+    drawPkg(ctx,px,py-28,28,ang);
+    var gx=px+24,gy=py-28;
+    drawArrow(ctx,gx,gy,gx,gy+66,'rgba(194,99,58,.7)',3,13);
+    ctx.fillStyle=MU;ctx.font='bold 18px "JetBrains Mono",monospace';ctx.textAlign='left';
+    ctx.fillText('G = mg',gx+14,gy+50);
+    var nx=px-18*Math.sin(ang),ny=py-28-18*Math.cos(ang);
+    var nLen=54;
+    drawArrow(ctx,nx,ny,nx-nLen*Math.sin(ang),ny-nLen*Math.cos(ang),'rgba(194,99,58,.5)',2.5,12);
+    ctx.fillText('N',nx-nLen*Math.sin(ang)-26,ny-nLen*Math.cos(ang)-6);
+    var dx=Math.cos(ang),dy=Math.sin(ang);
+    drawDashedArrow(ctx,px,py-28,px+dx*66,py-28+dy*66,'rgba(194,99,58,.45)',2,10);
+    ctx.fillText('mgsinθ',px+dx*72+8,py-28+dy*72);
+    t++;animId=requestAnimationFrame(frame);
+  }
+  frame();
+}
+/* SECTION: anim-step4-conveyor */
+function animStep4(){
+  var cv=setupCanvas('gpCanvas4');if(!cv)return;
+  var ctx=cv.ctx,w=cv.w,h=cv.h,by=h-150;
+  var bL=w*0.18,bR=w*0.80,bY=by-72,t=0;
+  function frame(){
+    ctx.clearRect(0,0,w,h);drawGround(ctx,w,by);
+    ctx.fillStyle=S2;ctx.strokeStyle=RU;ctx.lineWidth=2;
+    ctx.fillRect(bL,bY,bR-bL,30);ctx.strokeRect(bL,bY,bR-bL,30);
+    ctx.fillStyle=AC;
+    ctx.beginPath();ctx.arc(bL,bY+15,19,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(bR,bY+15,19,0,Math.PI*2);ctx.fill();
+    drawArrow(ctx,bL+10,bY-30,bR-10,bY-30,'rgba(194,99,58,.28)',2.5,12);
+    ctx.strokeStyle='rgba(194,99,58,.32)';ctx.lineWidth=2.5;
+    var off=(t*3)%56;
+    for(var x=bL-off;x<bR;x+=56){ctx.beginPath();ctx.moveTo(x,bY+4);ctx.lineTo(x+26,bY+4);ctx.stroke();}
+    var period=220,raw=t%period,p=raw/period;
+    var px=bL+60+(bR-bL-120)*p;
+    drawPkg(ctx,px,bY-30,26,0);
+    drawFlag(ctx,bR+80,by);
+    ctx.fillStyle=MU;ctx.font='bold 20px "JetBrains Mono",monospace';ctx.textAlign='center';
+    ctx.fillText('v = 匀速',(bL+bR)/2,bY-52);
+    ctx.fillText('传送带',(bL+bR)/2,bY+72);
+    t++;animId=requestAnimationFrame(frame);
+  }
+  frame();
+}
+/* SECTION: anim-step5-combined */
+function animStep5(){
+  var cv=setupCanvas('gpCanvas5');if(!cv)return;
+  var ctx=cv.ctx,w=cv.w,h=cv.h,by=h-150;
+  var rtx=w*0.10,rty=by-380,rbx=w*0.40;
+  var bL=w*0.46,bR=w*0.86,bY=by-72;
+  var ang=Math.atan2(by-rty,rbx-rtx),t=0;
+  function frame(){
+    ctx.clearRect(0,0,w,h);drawGround(ctx,w,by);drawFlag(ctx,bR+90,by);
+    ctx.fillStyle=S2;ctx.strokeStyle=RU;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(rtx,rty);ctx.lineTo(rbx,by);ctx.lineTo(rtx,by);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle=AC;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(rtx,rty);ctx.lineTo(rbx,by);ctx.stroke();
+    ctx.fillStyle=MU;ctx.font='bold 20px "JetBrains Mono",monospace';ctx.textAlign='center';
+    ctx.fillText('斜面',rtx+90,rty-24);
+    ctx.fillStyle=S2;ctx.strokeStyle=RU;ctx.lineWidth=2;
+    ctx.fillRect(bL,bY,bR-bL,30);ctx.strokeRect(bL,bY,bR-bL,30);
+    ctx.fillStyle=AC;
+    ctx.beginPath();ctx.arc(bL,bY+15,15,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(bR,bY+15,15,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(194,99,58,.28)';ctx.lineWidth=2;
+    var off=(t*3)%48;
+    for(var x=bL-off;x<bR;x+=48){ctx.beginPath();ctx.moveTo(x,bY+4);ctx.lineTo(x+22,bY+4);ctx.stroke();}
+    ctx.fillStyle=MU;ctx.font='bold 20px "JetBrains Mono",monospace';ctx.textAlign='center';
+    ctx.fillText('传送带',(bL+bR)/2,bY-26);
+    drawArrow(ctx,rbx+16,by-44,bL-16,by-44,'rgba(194,99,58,.35)',2.5,12);
+    var raw=t%280,p1=Math.min(1,raw/(280*0.5));
+    var e1=Math.sqrt(1-Math.pow(p1-1,2));
+    drawPkg(ctx,rtx+(rbx-rtx)*e1,rty+(by-rty)*e1-26,26,ang);
+    var raw2=t%200,p2=raw2/200;
+    drawPkg(ctx,bL+50+(bR-bL-100)*p2,bY-26,24,0);
+    t++;animId=requestAnimationFrame(frame);
+  }
+  frame();
+}
+/* SECTION: svg-builder */
+function svgEl(tag,attrs){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e;}
+function buildForceSvg(){
+  var g=document.getElementById('svgForce');if(!g)return;g.innerHTML='';
+  g.appendChild(svgEl('path',{d:'M20,145 L150,55 L340,145 Z',fill:'none',stroke:RU,'stroke-width':1.5}));
+  // 方块
+  g.appendChild(svgEl('rect',{x:118,y:62,width:38,height:24,fill:AC,transform:'rotate(-26,137,74)'}));
+  // 重力 G ↓
+  var a1=svgEl('line',{x1:137,y1:88,x2:137,y2:148,stroke:AC,'stroke-width':2.5,'stroke-dasharray':'160','stroke-dashoffset':'160','marker-end':'url(#arrA)'});
+  a1.style.animation='drawLine 1s ease forwards .3s';a1.style.setProperty('--len','160');g.appendChild(a1);
+  g.appendChild(svgEl('text',{x:148,y:130,fill:MU,'font-size':18,'font-family':'monospace','font-weight':'bold'})).textContent='G';
+  // 法向力 N ↗
+  var a2=svgEl('line',{x1:137,y1:88,x2:102,y2:48,stroke:AC,'stroke-width':2.5,'stroke-dasharray':'100','stroke-dashoffset':'100','marker-end':'url(#arrA)'});
+  a2.style.animation='drawLine 1s ease forwards .6s';a2.style.setProperty('--len','100');g.appendChild(a2);
+  g.appendChild(svgEl('text',{x:88,y:44,fill:MU,'font-size':18,'font-family':'monospace','font-weight':'bold'})).textContent='N';
+  // 沿斜面分量
+  var a3=svgEl('line',{x1:137,y1:88,x2:190,y2:120,stroke:'rgba(194,99,58,.5)','stroke-width':2,'stroke-dasharray':'8 5','marker-end':'url(#arrA)'});
+  a3.style.opacity=0;a3.style.animation='fadeIn .6s ease forwards 1s';g.appendChild(a3);
+  g.appendChild(svgEl('text',{x:196,y:118,fill:'rgba(138,125,108,.7)','font-size':18,'font-family':'monospace'})).textContent='mgsinθ';
+  // 角度
+  g.appendChild(svgEl('text',{x:310,y:140,fill:MU,'font-size':18,'font-family':'monospace'})).textContent='θ';
+}
+function buildEnergySvg(){
+  var g=document.getElementById('svgEnergy');if(!g)return;g.innerHTML='';
+  var bars=[{x:40,h:110,d:.3,l:'势能'},{x:140,h:72,d:.7,l:'动能'},{x:240,h:48,d:1.1,l:'弹能'}];
+  for(var i=0;i<bars.length;i++){
+    var b=bars[i];
+    g.appendChild(svgEl('rect',{x:b.x,y:140-b.h,width:54,height:b.h,fill:S3}));
+    var bar=svgEl('rect',{x:b.x,y:140-b.h,width:54,height:b.h,fill:AC});
+    bar.style.transformOrigin=(b.x+27)+'px 140px';bar.style.transform='scaleY(0)';
+    bar.style.animation='barGrow 1s ease forwards '+b.d+'s';g.appendChild(bar);
+    g.appendChild(svgEl('text',{x:b.x+27,y:158,'text-anchor':'middle',fill:MU,'font-size':18,'font-family':'monospace'})).textContent=b.l;
+  }
+  // 加号
+  g.appendChild(svgEl('text',{x:110,y:100,fill:'rgba(138,125,108,.5)','font-size':20,'font-family':'monospace','text-anchor':'middle'})).textContent='+';
+  g.appendChild(svgEl('text',{x:210,y:100,fill:'rgba(138,125,108,.5)','font-size':20,'font-family':'monospace','text-anchor':'middle'})).textContent='+';
+  // = 恒量
+  g.appendChild(svgEl('text',{x:340,y:100,fill:MU,'font-size':18,'font-family':'monospace','font-weight':'bold'})).textContent='= E';
+}
+function buildFrictionSvg(){
+  var g=document.getElementById('svgFriction');if(!g)return;g.innerHTML='';
+  g.appendChild(svgEl('line',{x1:10,y1:130,x2:360,y2:130,stroke:RU,'stroke-width':2}));
+  for(var x=24;x<360;x+=16){g.appendChild(svgEl('line',{x1:x,y1:130,x2:x+8,y2:142,stroke:MU,'stroke-width':1}));}
+  var box=svgEl('rect',{x:120,y:92,width:80,height:38,fill:AC});
+  box.style.opacity=0;box.style.animation='fadeIn .6s ease forwards .2s';g.appendChild(box);
+  // 运动方向
+  g.appendChild(svgEl('line',{x1:120,y1:78,x2:60,y2:78,stroke:MU,'stroke-width':2,'stroke-dasharray':'6 5','marker-end':'url(#arrB)'}));
+  g.appendChild(svgEl('text',{x:80,y:70,fill:MU,'font-size':18,'font-family':'monospace','font-weight':'bold'})).textContent='v';
+  // 摩擦力 f →(反向)
+  var a=svgEl('line',{x1:200,y1:111,x2:270,y2:111,stroke:AC,'stroke-width':2.5,'stroke-dasharray':'90','stroke-dashoffset':'90','marker-end':'url(#arrB)'});
+  a.style.animation='drawLine 1s ease forwards .6s';a.style.setProperty('--len','90');g.appendChild(a);
+  g.appendChild(svgEl('text',{x:225,y:100,fill:MU,'font-size':18,'font-family':'monospace','font-weight':'bold'})).textContent='f';
+  // μ 标注
+  g.appendChild(svgEl('text',{x:300,y:125,fill:'rgba(138,125,108,.6)','font-size':18,'font-family':'monospace'})).textContent='μ = f/N';
+}
+function buildLeverSvg(){
+  var g=document.getElementById('svgLever');if(!g)return;g.innerHTML='';
+  g.appendChild(svgEl('polygon',{points:'180,138 168,162 192,162',fill:AC2}));
+  g.appendChild(svgEl('line',{x1:30,y1:128,x2:330,y2:128,stroke:AC,'stroke-width':3.5,'stroke-linecap':'round'}));
+  g.appendChild(svgEl('rect',{x:278,y:112,width:42,height:30,fill:S3,stroke:RU,'stroke-width':1.5}));
+  g.appendChild(svgEl('circle',{cx:58,cy:112,r:9,fill:AC}));
+  // 力臂标注 + 括号
+  g.appendChild(svgEl('line',{x1:58,y1:148,x2:180,y2:148,stroke:MU,'stroke-width':1,'stroke-dasharray':'4 3'}));
+  g.appendChild(svgEl('line',{x1:180,y1:148,x2:300,y2:148,stroke:MU,'stroke-width':1,'stroke-dasharray':'4 3'}));
+  g.appendChild(svgEl('text',{x:119,y:164,fill:MU,'font-size':18,'font-family':'monospace','text-anchor':'middle'})).textContent='L₁';
+  g.appendChild(svgEl('text',{x:240,y:164,fill:MU,'font-size':18,'font-family':'monospace','text-anchor':'middle'})).textContent='L₂';
+  // 力箭头
+  g.appendChild(svgEl('line',{x1:52,y1:112,x2:52,y2:155,stroke:AC,'stroke-width':2.5,'marker-end':'url(#arrC)'}));
+  g.appendChild(svgEl('text',{x:36,y:165,fill:MU,'font-size':18,'font-family':'monospace','font-weight':'bold'})).textContent='F';
+  g.appendChild(svgEl('line',{x1:299,y1:142,x2:299,y2:162,stroke:AC,'stroke-width':2.5,'marker-end':'url(#arrC)'}));
+  g.appendChild(svgEl('text',{x:314,y:162,fill:MU,'font-size':18,'font-family':'monospace','font-weight':'bold'})).textContent='G';
+  // 公式
+  g.appendChild(svgEl('text',{x:180,y:30,fill:'rgba(138,125,108,.6)','font-size':18,'font-family':'monospace','text-anchor':'middle'})).textContent='F · L₁ = G · L₂';
+}
+function buildPathsSvg(){
+  var g=document.getElementById('svgPaths');if(!g)return;g.innerHTML='';
+  g.appendChild(svgEl('circle',{cx:80,cy:280,r:14,fill:AC}));
+  g.appendChild(svgEl('text',{x:80,y:318,'text-anchor':'middle',fill:MU,'font-size':18,'font-family':'monospace'})).textContent='起点';
+  g.appendChild(svgEl('circle',{cx:1560,cy:280,r:14,fill:AC}));
+  g.appendChild(svgEl('text',{x:1560,y:318,'text-anchor':'middle',fill:MU,'font-size':18,'font-family':'monospace'})).textContent='终点';
+  var paths=[
+    {d:'M80,280 Q420,80 780,180 T1560,280',label:'解法 1 · 弹射流',desc:'弹簧弹射 → 高速直达',cost:'42 单位',ly:64},
+    {d:'M80,280 C320,260 540,60 880,150 S1320,250 1560,280',label:'解法 2 · 滑梯流',desc:'斜面接力 → 势能转化',cost:'55 单位',ly:118},
+    {d:'M80,280 Q320,190 640,235 Q960,285 1200,205 T1560,280',label:'解法 3 · 杠杆流',desc:'杠杆撬动 → 四两拨千斤',cost:'61 单位',ly:172}
+  ];
+  for(var i=0;i<paths.length;i++){
+    var p=paths[i];
+    var el=svgEl('path',{d:p.d,fill:'none',stroke:AC,'stroke-width':2.5,'stroke-linecap':'round','stroke-dasharray':'1900','stroke-dashoffset':'1900',opacity:.85});
+    el.style.animation='drawLine 1.8s ease forwards '+(0.3+i*0.4)+'s';el.style.setProperty('--len','1900');g.appendChild(el);
+    var t1=svgEl('text',{x:110,y:p.ly,fill:'#ddd2c0','font-size':20,'font-family':'monospace','font-weight':'bold'});
+    t1.textContent=p.label;g.appendChild(t1);
+    var t2=svgEl('text',{x:110,y:p.ly+22,fill:'rgba(138,125,108,.85)','font-size':18,'font-family':'monospace'});
+    t2.textContent=p.desc+'  |  '+p.cost;g.appendChild(t2);
+  }
+}
+/* SECTION: cycle */
+var cycleIdx=0,cycleTimer=null;
+function startCycle(){
+  var nodes=document.querySelectorAll('#stCycle .node');
+  if(cycleTimer)clearInterval(cycleTimer);cycleIdx=0;
+  for(var i=0;i<nodes.length;i++)nodes[i].classList.remove('on');
+  if(nodes.length){nodes[0].classList.add('on');
+    cycleTimer=setInterval(function(){for(var i=0;i<nodes.length;i++)nodes[i].classList.remove('on');cycleIdx=(cycleIdx+1)%nodes.length;nodes[cycleIdx].classList.add('on');},800);}
+}
+function stopCycle(){if(cycleTimer){clearInterval(cycleTimer);cycleTimer=null;}}
+/* SECTION: step-enter */
+function onStepEnter(s){
+  stopAnim();stopCycle();
+  if(s===2)animStep2();
+  else if(s===3)animStep3();
+  else if(s===4)animStep4();
+  else if(s===5)animStep5();
+  if(s===6)animOverview();
+  if(s===7){buildForceSvg();buildEnergySvg();}
+  if(s===8){buildFrictionSvg();buildLeverSvg();}
+  if(s===9)buildPathsSvg();
+  if(s===10)startCycle();
+}
+/* 深链：?step=N 直接定帧；?auto=1 每 6.5s 自动推进（录屏用） */
+(function(){
+  var q=new URLSearchParams(location.search);
+  if(q.has('step')){var n=parseInt(q.get('step'),10);if(isFinite(n)){step=Math.max(0,Math.min(TOTAL-1,n));render();}}
+  if(q.has('auto')){
+    var t=null;
+    var go=function(){t=setTimeout(function(){if(step>=TOTAL-1){clearTimeout(t);return;}next();go();},6500);};
+    go();
+  }
+  if(q.has('freeze')){document.documentElement.classList.add('freeze');}
+})();
+render();showChrome();
+</script>
+</body>
+</html>
