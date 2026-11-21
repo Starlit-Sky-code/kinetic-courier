@@ -2598,10 +2598,27 @@ function aiBuildLevel(level){
     .filter(t=>Math.hypot(t.b.x-t.a.x,t.b.y-t.a.y)>=40);
   lv.props=(lv.props||[]).map(t=>Object.assign({},t,{a:clampP(t.a),b:clampP(t.b)}))
     .filter(t=>t.type&&COMPONENTS[t.type]&&Math.hypot(t.b.x-t.a.x,t.b.y-t.a.y)>=40);
-  if(!lv.terrain.length)lv.terrain=[{a:{x:0,y:560},b:{x:960,y:560}}];
+  /* 修几何：没有地板就补一条；球和终点按"该 x 处的最高面"落位，别悬空 */
+  const hasFloor=lv.terrain.some(t=>Math.abs(t.a.y-t.b.y)<24&&Math.max(t.a.y,t.b.y)>460);
+  if(!hasFloor)lv.terrain.push({a:{x:0,y:560},b:{x:960,y:560}});
+  const surfaceY=(x)=>{
+    let best=null;
+    for(const t of lv.terrain){
+      const x1=Math.min(t.a.x,t.b.x),x2=Math.max(t.a.x,t.b.x);
+      if(x<Math.min(x1,x2)-1||x>Math.max(x1,x2)+1)continue;
+      const dx=t.b.x-t.a.x;
+      const y=Math.abs(dx)<1e-6?(t.a.y+t.b.y)/2:t.a.y+(t.b.y-t.a.y)*((x-t.a.x)/dx);
+      best=best===null?y:Math.min(best,y);
+    }
+    return best;
+  };
   lv.start=clampP(lv.start);
+  const sTop=surfaceY(lv.start.x);
+  if(sTop!==null&&(lv.start.y>sTop-16||lv.start.y<sTop-360))lv.start.y=Math.max(40,sTop-70);
   const gr=lv.goal&&lv.goal.r?lv.goal.r:28;
   lv.goal=clampP(lv.goal);lv.goal.r=gr;   /* clampP 只保留坐标，半径要单独带上 */
+  const gTop=surfaceY(lv.goal.x);
+  if(gTop!==null&&lv.goal.y>gTop+30)lv.goal.y=Math.max(40,gTop-40);
   state.learnLevel=lv;
   state.parts=(lv.props||[]).map(p=>Object.assign({},p,{a:{...p.a},b:{...p.b},fixed:true,cost:0,cd:0}));
   const b=lv.defaultBall||{};
