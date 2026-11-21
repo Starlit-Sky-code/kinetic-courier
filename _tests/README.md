@@ -30,3 +30,12 @@ _tests/shot.sh ui "?scene=rest" 1920x1080      # 无头 Firefox 截图（需要 
 - `physicsStep(dt)` 现在自己清空 `contacts/emForces`，测试里不必手动清。
 - `loop(t)` 的 `t` 单位是毫秒，首帧 `dt=0`（`state.lastT` 未初始化时）。
 - 断言闸值是按当前引擎调的；改物理参数后先跑 `--record` 再改断言。
+
+## 注意：NODE_OPTIONS 污染
+
+如果某个 DSH 插件往 `NODE_OPTIONS` 里塞了 `--import=<不存在的文件>`，所有 `node` 命令都会失败。
+跑测试前先清掉：
+
+```bash
+NODE_OPTIONS= node _tests/physics.test.js
+```

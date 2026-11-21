@@ -2642,7 +2642,7 @@ function learnExit(){
 function aiClearImage(){
   AI.image='';
   const box=$('aiAttach');if(box)box.hidden=true;
-  const img=$('aiThumb');if(img)img.removeAttribute('src');
+  const img=$('aiThumb');if(img){if(typeof img.removeAttribute==='function')img.removeAttribute('src');else img.src='';}
   const f=$('aiFile');if(f)f.value='';
 }
 function aiPickImage(file){
