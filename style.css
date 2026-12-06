@@ -18,7 +18,7 @@
   --rail-w:clamp(184px,12.6vw,208px);
   --side-w:clamp(318px,21.5vw,372px);
   --pad:clamp(10px,.9vw,15px);
-  --dock-h:clamp(180px,23.5vh,268px);
+  --dock-h:clamp(196px,21.4vh,240px);
   --stage-w:900px;                              /* 占位，layoutFrame() 会覆盖 */
   --stage-h:562px;
   --head-h:178px;                              /* 顶栏 + 工具栏 + 页边距 */
@@ -252,16 +252,26 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .tab-panel{display:none;min-width:100%;gap:12px;padding:0 1px}
 .tab-panel.show{display:flex;animation:slideDown var(--dur-b) var(--ease)}
 .dc{
-  flex:1 1 0;min-width:132px;min-height:0;
+  /* 默认按内容宽度；带 .grow 的那一列吸收余量（每块面板只有一列放得宽） */
+  flex:0 0 auto;min-width:0;min-height:0;
   display:flex;flex-direction:column;
   overflow-y:auto;scrollbar-width:thin;padding-right:2px;
 }
+.dc.grow{flex:1 1 auto;min-width:170px}
 .dc::-webkit-scrollbar{width:4px;height:4px}
 .dc::-webkit-scrollbar-thumb{background:var(--dark);border-radius:3px}
 .dc > *{flex:0 0 auto}
 /* 一排卡片铺满这一列 */
-.dock-row{display:flex;gap:5px;margin-bottom:4px;align-items:stretch}
-.dock-row > .card{flex:1 1 0;min-width:0}
+.dock-row{display:flex;gap:5px;margin-bottom:4px;align-items:stretch;justify-content:center}
+/* 控件给固定宽度：以前让它们平分列宽，超宽屏上就变成一块块大板砖 */
+.dock-row > .card{flex:0 1 auto;width:98px;min-width:0}
+.dock .card{min-width:0}
+.dock .card > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.dock #ballSizes .card{width:86px;min-width:0;flex:0 1 auto}
+.dock #ballMaterials .card{flex:1 1 0;width:auto;min-width:0;max-width:86px}
+/* 力学/电磁/电路的一排装置：撑满这一列，但单个不超过 150 */
+.dock #partsMech,.dock #partsEM,.dock #partsCirc{justify-content:flex-start}
+.dock #partsMech > .card,.dock #partsEM > .card,.dock #partsCirc > .card{flex:1 1 0;width:auto;min-width:80px;max-width:150px}
 @keyframes slideDown{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
 
 /* 托盘里高度有限：标题、字段、卡片都压一档，装不下的列自己纵向滚 */
@@ -273,6 +283,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .dock .card .ico svg{width:13px;height:13px}
 .dock .card .sub{font-size:8.5px}
 .dock .pinfo{margin-bottom:4px;padding:3px 7px;font-size:9.5px;gap:1px}
+.dock #objShape{max-width:400px;width:100%;align-self:center;margin:0 0 4px}
 .dock #objShape .seg{min-height:30px;padding:3px 4px}
 .dock #ballMaterials .card .sub{display:none}
 .dock #ballMaterials .card{min-height:46px;padding:4px 2px;gap:1px}
@@ -280,7 +291,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .dock .seg b{font-size:11px}
 .dock .seg i{font-size:8.5px}
 .dock .seg-grid{margin:0 0 4px}
-.dock .body-list{max-height:none;overflow:visible;margin-bottom:0}
+.dock .body-list{max-height:none;overflow:visible;margin-bottom:0;flex:1 1 auto;min-height:0}
 .dock button.full{min-height:30px;font-size:11px}
 .dock .btn-row{margin-bottom:5px}
 .dock .btn-row>button{flex:1 1 auto;min-height:30px;font-size:10.5px;padding:5px 8px}
@@ -297,7 +308,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .dock #btnToggleEditor{flex:0 0 auto;margin-top:4px}
 .dock #tabSet .field{margin-bottom:3px}
 /* 单排卡片的分类（力学/电磁/电路）让卡片把这一列撑满，别在下面留一条空 */
-.dock #tabMech .dock-row,.dock #tabEM .dock-row,.dock #tabCirc .dock-row{flex:1 1 auto;max-height:96px}
+.dock #tabMech .dock-row,.dock #tabEM .dock-row,.dock #tabCirc .dock-row{flex:0 0 auto;max-height:92px}
 .dock .grid{margin-bottom:5px}
 
 /* 通用组件 */

@@ -161,16 +161,17 @@
   <div class="tab-content">
     <!-- 物体配置（圆形 / 方形同一套） -->
     <div class="tab-panel show" id="tabBall">
-      <div class="dc" style="flex-grow:.85">
+      <div class="dc" style="flex:1.0 1 0">
         <div class="section-title ball">放置</div>
         <div class="dock-row" id="partsBody"></div>
-        <div class="pinfo" id="bodyInfo"></div>
+        <div class="seg-tip">点画布放物体，可连续放多个；点已有物体可以拖动。形状、材质、尺寸都在右边两列。</div>
       </div>
-      <div class="dc" style="flex-grow:1.1">
+      <div class="dc" style="flex:1.15 1 0">
         <div class="section-title ball">物体列表</div>
+        <div class="pinfo" id="bodyInfo"></div>
         <div class="body-list" id="bodyList"></div>
       </div>
-      <div class="dc" style="flex-grow:1.6">
+      <div class="dc" style="flex:1.65 1 0">
         <div class="section-title ball">形状 / 材质</div>
         <div class="seg-grid" id="objShape">
           <button class="seg" data-shape="circle"><b>圆形</b><i>球 · 滚动</i></button>
@@ -178,7 +179,7 @@
         </div>
         <div class="dock-row" id="ballMaterials" style="margin-top:5px"></div>
       </div>
-      <div class="dc" style="flex-grow:1.05">
+      <div class="dc" style="flex:1.0 1 0">
         <div class="section-title ball">尺寸</div>
         <div class="dock-row" id="ballSizes"></div>
         <div class="field"><label>边长</label><input type="range" id="obj_w" min="24" max="120" step="4"><span class="pval" id="obj_w_v">44px</span></div>
@@ -189,21 +190,22 @@
 
     <!-- 力学装置 -->
     <div class="tab-panel" id="tabMech">
-      <div class="dc">
+      <div class="dc" style="flex:1.0 1 0">
         <div class="section-title">力学装置</div>
         <div class="dock-row" id="partsMech"></div>
+        <div class="seg-tip">在画布上按住拖动放置；放好后拖两端改长度和角度，点装置改参数，Delete 删除。</div>
       </div>
     </div>
 
     <!-- 电磁与特殊装置 -->
     <div class="tab-panel" id="tabEM">
-      <div class="dc" style="flex-grow:1">
+      <div class="dc" style="flex:1.0 1 0">
         <div class="section-title em">电磁装置</div>
         <div class="dock-row" id="partsEM"></div>
         <div class="section-title em" style="margin-top:7px">当前状态</div>
         <div class="pinfo" id="emStatus"></div>
       </div>
-      <div class="dc" style="flex-grow:.9">
+      <div class="dc" style="flex:1.25 1 0">
         <div class="section-title em">场强设置</div>
         <div class="field"><label>磁力 k</label><input type="range" id="em_magK" min="5000000" max="60000000" step="1000000" value="20000000"><span class="pval" id="em_magK_v">20M</span></div>
         <div class="field"><label>电场 E</label><input type="range" id="em_E" min="1000" max="8000" step="100" value="4000"><span class="pval" id="em_E_v">4000</span></div>
@@ -213,13 +215,13 @@
 
     <!-- 电路 / 工程 -->
     <div class="tab-panel" id="tabCirc">
-      <div class="dc" style="flex-grow:1.1">
+      <div class="dc" style="flex:1.0 1 0">
         <div class="section-title">电路元件</div>
         <div class="dock-row" id="partsCirc"></div>
         <div class="section-title" style="margin-top:7px">用电状态</div>
         <div class="pinfo" id="circStatus"></div>
       </div>
-      <div class="dc" style="flex-grow:1.4">
+      <div class="dc" style="flex:1.5 1 0">
         <div class="section-title">怎么接</div>
         <div class="seg-tip">电池、导线、开关、电灯、闸门的<b>两端就是接线柱</b>，端点相距 16px 以内算接上。电池正负极被同一块铜连起来（回路闭合）才会通电：电灯亮、闸门打开。<br>编辑模式下<b>点一下开关</b>就能开合。</div>
       </div>
@@ -227,12 +229,12 @@
 
     <!-- 开发者模式 -->
     <div class="tab-panel" id="tabDev">
-      <div class="dc" style="flex-grow:.9">
+      <div class="dc" style="flex:1.0 1 0">
         <div class="section-title dev">开发者模式</div>
         <div class="pinfo" id="devStatus"></div>
         <button class="full magnet" id="btnDevToggle">开启开发者模式</button>
       </div>
-      <div class="dc" style="flex-grow:1">
+      <div class="dc" style="flex:1.05 1 0">
         <div class="section-title dev">沙盒</div>
         <div class="pinfo" id="sandboxInfo"></div>
         <div class="btn-row">
@@ -240,7 +242,7 @@
           <button class="sm warn" id="btnDevClearCanvas">🧹 清空画布</button>
         </div>
       </div>
-      <div class="dc" style="flex-grow:1">
+      <div class="dc" style="flex:1.05 1 0">
         <div class="section-title dev">导出 / 导入</div>
         <div class="btn-row">
           <button class="sm" id="btnDevExport">📤 导出当前</button>
@@ -251,11 +253,11 @@
           <button class="sm danger" id="btnDevClear">🗑️ 清空</button>
         </div>
       </div>
-      <div class="dc" style="flex-grow:1.6">
+      <div class="dc" style="flex:1.7 1 0">
         <div class="section-title dev">JSON 数据</div>
         <textarea id="devData" placeholder="导出后显示 JSON；也可粘贴 JSON 点导入"></textarea>
       </div>
-      <div class="dc" style="flex-grow:.8">
+      <div class="dc" style="flex:0.95 1 0">
         <div class="section-title dev">快速测试</div>
         <div class="btn-row">
           <button class="sm" id="btnDevSample">⚡ 示例关卡</button>
@@ -266,7 +268,7 @@
 
     <!-- 设置与关卡列表 -->
     <div class="tab-panel" id="tabSet">
-      <div class="dc" style="flex-grow:1.15">
+      <div class="dc" style="flex:1.15 1 0">
         <div class="section-title">显示</div>
         <div class="dc-grid">
         <button class="full toggle on" id="btnToggleForce">受力分析<span class="ind"></span></button>
@@ -276,19 +278,19 @@
         <button class="full toggle on" id="btnToggleRef">参考线<span class="ind"></span></button>
         </div>
       </div>
-      <div class="dc" style="flex-grow:1.1">
+      <div class="dc" style="flex:1.0 1 0">
         <div class="section-title">全局参数</div>
         <div class="field"><label>弹簧 k</label><input type="range" id="g_k" min="600" max="2600" step="50" value="1300"><span class="pval" id="g_k_v">1300</span></div>
         <div class="field"><label>传送带 v</label><input type="range" id="g_v" min="100" max="700" step="20" value="400"><span class="pval" id="g_v_v">400</span></div>
         <div class="field"><label>风扇 F</label><input type="range" id="g_f" min="800" max="5000" step="100" value="2500"><span class="pval" id="g_f_v">2500</span></div>
         <button class="full toggle on" id="btnToggleAutoPause" title="物体连续 3 秒几乎不动时自动暂停" style="margin-top:4px">静止 3 秒自动暂停<span class="ind"></span></button>
       </div>
-      <div class="dc" style="flex-grow:.95">
+      <div class="dc" style="flex:1.15 1 0">
         <div class="section-title">关卡列表</div>
         <div id="levelList"></div>
         <button class="full warn" id="btnToggleEditor">打开关卡编辑器</button>
       </div>
-      <div class="dc" id="editorPanel" style="display:none;flex-grow:1.6">
+      <div class="dc grow" id="editorPanel" style="display:none">
         <div class="section-title">关卡编辑器</div>
         <div class="field"><label>名称</label><input type="text" id="ed_name"></div>
         <div class="field"><label>提示</label><input type="text" id="ed_hint"></div>
