@@ -1,6 +1,12 @@
 # 力学快递 · 电磁版
 
-一个跑在浏览器里的**单页物理沙盒游戏**：在画布上拖拽画出轨道与装置，用重力、弹力、摩擦力、电磁力把小球送进终点圈。花费越少、用时越短，星级越高。
+[![在线试玩](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E8%AF%95%E7%8E%A9-kinetic--courier-3d6bff)](https://starlit-sky-code.github.io/kinetic-courier/)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3d6b4a)](LICENSE)
+[![无构建](https://img.shields.io/badge/build-none-8a6418)](index.html)
+
+一个跑在浏览器里的**单页物理沙盒游戏**：在画布上拖拽画出轨道与装置，用重力、弹力、摩擦力、电磁力把物体送进终点圈。花费越少、用时越短，星级越高。
+
+**在线试玩：<https://starlit-sky-code.github.io/kinetic-courier/>** （GitHub Pages，每次 push 自动更新）
 
 纯前端，无构建、无依赖，双击 `index.html` 即可玩，离线可用。
 
