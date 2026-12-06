@@ -18,7 +18,7 @@
   --rail-w:clamp(184px,12.6vw,208px);
   --side-w:clamp(318px,21.5vw,372px);
   --pad:clamp(10px,.9vw,15px);
-  --dock-h:clamp(196px,21.4vh,240px);
+  --dock-h:clamp(96px,10.6vh,120px);
   --stage-w:900px;                              /* 占位，layoutFrame() 会覆盖 */
   --stage-h:562px;
   --head-h:178px;                              /* 顶栏 + 工具栏 + 页边距 */
@@ -179,7 +179,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .sr-sec{font-size:9.5px;font-weight:700;letter-spacing:.8px;color:var(--text-mute);text-transform:uppercase;margin-top:2px;padding-left:6px;border-left:3px solid var(--accent);line-height:1.2}
 .sr-row{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:10px;color:var(--text-mute);padding:0 2px}
 .sr-row b{font-size:10.5px;color:var(--text);font-weight:700}
-.sr-forces{display:flex;flex-direction:column;gap:4px;margin-top:2px}
+.sr-forces{display:flex;flex-direction:column;gap:4px;margin-top:2px;flex:1 1 auto;justify-content:space-evenly;min-height:96px}
 .sr-force{display:grid;grid-template-columns:24px 1fr 32px;align-items:center;gap:5px;font-size:9px;font-family:var(--f-mono);color:var(--text-dim)}
 .sr-force .sbar{height:5px;border-radius:3px;background:var(--bg);box-shadow:var(--sh-is);overflow:hidden}
 .sr-force .sbar i{display:block;height:100%;width:0;border-radius:3px;transition:width 90ms linear}
@@ -220,96 +220,110 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .bx-force b{font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;text-align:right}
 
 
-/* ============ 底部托盘：原来右侧栏的装置库，横着摆 ============ */
+/* ============ 底部托盘：一条横向工具带 ============
+   分组之间用竖线隔开，放不下就横向滚动；没有列、没有小标题，
+   所以不会再在上面留一排空白，也不会被拉成一块块大板砖。 */
 .dock{
-  flex:0 0 auto;height:var(--dock-h);min-height:0;
-  display:flex;flex-direction:column;gap:7px;
-  padding:8px 10px 9px;
+  flex:0 0 auto;height:var(--dock-h);min-height:0;position:relative;
+  display:flex;flex-direction:column;gap:6px;
+  padding:7px 9px 8px;
   background:var(--bg);box-shadow:var(--sh-rm);border-radius:var(--r-lg);
 }
-.dock-top{display:flex;align-items:center;gap:12px;flex:0 0 auto;min-height:34px}
+.dock-top{display:flex;align-items:center;gap:10px;flex:0 0 auto;min-height:29px}
 .dock-hint{font-size:10.5px;color:var(--text-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;padding-left:2px}
 .dock-hint b{color:var(--accent-deep);font-weight:700}
 .dock-acts{display:flex;align-items:center;gap:6px;margin-left:auto}
-.dock-acts button{min-height:30px;font-size:11px;color:var(--red-deep)}
+.dock-acts button{min-height:28px;font-size:11px;color:var(--red-deep)}
 
 .tabs{display:flex;padding:3px;gap:3px;background:var(--bg);box-shadow:var(--sh-is);border-radius:var(--r-sm);flex:0 0 auto}
-.tab{flex:0 0 auto;padding:6px 13px;min-height:28px;border:none;border-radius:7px;background:transparent;color:var(--text-dim);font-family:var(--f-sans);font-size:11.5px;font-weight:600;cursor:pointer;transition:box-shadow var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),transform var(--dur-std) var(--press-ease);display:flex;flex-direction:row;align-items:center;gap:5px}
+.tab{flex:0 0 auto;padding:5px 12px;min-height:26px;border:none;border-radius:7px;background:transparent;color:var(--text-dim);font-family:var(--f-sans);font-size:11.5px;font-weight:600;cursor:pointer;transition:box-shadow var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),transform var(--dur-std) var(--press-ease);display:flex;flex-direction:row;align-items:center;gap:5px}
 .tab:hover{color:var(--text)}
 .tab.on{background:var(--bg);color:var(--accent-deep);box-shadow:var(--sh-rs)}
-.tab.dev{color:var(--magenta-deep)}
-.tab.dev.on{color:var(--magenta-deep)}
+.tab.dev,.tab.dev.on{color:var(--magenta-deep)}
 .tab svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-/* 托盘内容：面板内部是若干竖列，横向排开；排不下才横向滚动 */
 .tab-content{
-  flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;
-  padding:6px 8px 4px;background:var(--bg);box-shadow:var(--sh-is);border-radius:var(--r-sm);
+  flex:1;min-height:0;display:flex;align-items:center;
+  overflow-x:auto;overflow-y:hidden;
+  padding:0 16px 0 8px;background:var(--bg);box-shadow:var(--sh-is);border-radius:var(--r-sm);
   scrollbar-width:thin;
+  /* 右边渐隐，放不下时看得出来还能往右拖 */
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),rgba(0,0,0,0));
+  mask-image:linear-gradient(90deg,#000 calc(100% - 16px),rgba(0,0,0,0));
 }
 .tab-content::-webkit-scrollbar{height:5px;width:5px}
 .tab-content::-webkit-scrollbar-thumb{background:var(--dark);border-radius:3px}
-.tab-panel{display:none;min-width:100%;gap:12px;padding:0 1px}
+.tab-panel{display:none;min-width:100%;align-items:center;gap:7px;padding:4px 0}
 .tab-panel.show{display:flex;animation:slideDown var(--dur-b) var(--ease)}
-.dc{
-  /* 默认按内容宽度；带 .grow 的那一列吸收余量（每块面板只有一列放得宽） */
-  flex:0 0 auto;min-width:0;min-height:0;
-  display:flex;flex-direction:column;
-  overflow-y:auto;scrollbar-width:thin;padding-right:2px;
-}
-.dc.grow{flex:1 1 auto;min-width:170px}
-.dc::-webkit-scrollbar{width:4px;height:4px}
-.dc::-webkit-scrollbar-thumb{background:var(--dark);border-radius:3px}
-.dc > *{flex:0 0 auto}
-/* 一排卡片铺满这一列 */
-.dock-row{display:flex;gap:5px;margin-bottom:4px;align-items:stretch;justify-content:center}
-/* 控件给固定宽度：以前让它们平分列宽，超宽屏上就变成一块块大板砖 */
-.dock-row > .card{flex:0 1 auto;width:98px;min-width:0}
-.dock .card{min-width:0}
-.dock .card > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.dock #ballSizes .card{width:86px;min-width:0;flex:0 1 auto}
-.dock #ballMaterials .card{flex:1 1 0;width:auto;min-width:0;max-width:86px}
-/* 力学/电磁/电路的一排装置：撑满这一列，但单个不超过 150 */
-.dock #partsMech,.dock #partsEM,.dock #partsCirc{justify-content:flex-start}
-.dock #partsMech > .card,.dock #partsEM > .card,.dock #partsCirc > .card{flex:1 1 0;width:auto;min-width:80px;max-width:150px}
+.dgrp{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.dgrp.grow{flex:1 1 auto;min-width:0}
+.dgrp.grow>.dock-row{width:100%}
+.dsep{flex:0 0 auto;width:1px;height:20px;background:var(--dark);opacity:.4;margin:0 2px}
+.dlab{font-size:10px;color:var(--text-mute);white-space:nowrap;flex:0 0 auto}
+.dlab.wide{white-space:normal;flex:1 1 auto;min-width:0;max-width:none;line-height:1.45;font-size:10px}
 @keyframes slideDown{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
 
-/* 托盘里高度有限：标题、字段、卡片都压一档，装不下的列自己纵向滚 */
-.dock .section-title{margin:0 0 5px;font-size:10px}
-.dock .field{margin-bottom:5px;gap:8px;font-size:11px;min-height:24px}
-.dock .field label{flex:0 0 52px;font-size:11px}
-.dock .card{min-height:52px;padding:5px 3px;gap:3px;font-size:10px;justify-content:center}
-.dock .card .ico{width:22px;height:22px;border-radius:7px}
-.dock .card .ico svg{width:13px;height:13px}
-.dock .card .sub{font-size:8.5px}
-.dock .pinfo{margin-bottom:4px;padding:3px 7px;font-size:9.5px;gap:1px}
-.dock #objShape{max-width:400px;width:100%;align-self:center;margin:0 0 4px}
-.dock #objShape .seg{min-height:30px;padding:3px 4px}
-.dock #ballMaterials .card .sub{display:none}
-.dock #ballMaterials .card{min-height:46px;padding:4px 2px;gap:1px}
-.dock #partsBody .card .sub{display:none}
-.dock .seg b{font-size:11px}
-.dock .seg i{font-size:8.5px}
-.dock .seg-grid{margin:0 0 4px}
-.dock .body-list{max-height:none;overflow:visible;margin-bottom:0;flex:1 1 auto;min-height:0}
-.dock button.full{min-height:30px;font-size:11px}
-.dock .btn-row{margin-bottom:5px}
-.dock .btn-row>button{flex:1 1 auto;min-height:30px;font-size:10.5px;padding:5px 8px}
-.dock .seg-tip{font-size:10px;padding:6px 8px;line-height:1.55}
-.dock textarea{min-height:60px}
-.dock .pval{font-size:10.5px;min-width:38px}
-.dc-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;align-content:start}
-.dc-grid > .toggle{margin-bottom:0}
-.dock #levelList{margin-bottom:5px;display:grid;grid-template-columns:1fr 1fr;gap:4px;align-content:start;
-  flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;
-  -webkit-mask-image:linear-gradient(#000 calc(100% - 14px),rgba(0,0,0,.15));
-  mask-image:linear-gradient(#000 calc(100% - 14px),rgba(0,0,0,.15))}
-.dock #levelList > button{margin-bottom:0!important}
-.dock #btnToggleEditor{flex:0 0 auto;margin-top:4px}
-.dock #tabSet .field{margin-bottom:3px}
-/* 单排卡片的分类（力学/电磁/电路）让卡片把这一列撑满，别在下面留一条空 */
-.dock #tabMech .dock-row,.dock #tabEM .dock-row,.dock #tabCirc .dock-row{flex:0 0 auto;max-height:92px}
-.dock .grid{margin-bottom:5px}
+/* 横向小胶囊：图标在左、字在右，高度统一 32 */
+.dock-row{display:flex;gap:5px;align-items:center;flex-wrap:nowrap;flex:0 0 auto}
+.dock .card{
+  flex:0 0 auto;flex-direction:row;align-items:center;justify-content:center;
+  height:32px;min-height:32px;padding:0 9px;gap:5px;
+  border-radius:9px;font-size:10.5px;font-weight:600;white-space:nowrap;
+}
+.dock .card .ico{width:19px;height:19px;border-radius:6px}
+.dock .card .ico svg{width:12px;height:12px}
+.dock .card .sub{display:none}
+.dock .card.on{color:var(--accent-deep)}
+
+/* 形状：两个横胶囊 */
+.dock .seg-grid{display:flex;gap:5px;margin:0 0 0 0}
+.dock .seg{flex-direction:row;min-height:32px;height:32px;padding:0 11px;gap:4px;border-radius:9px}
+.dock .seg b{font-size:10.5px}
+.dock .seg i{display:none}
+
+/* 物体列表：一排小胶囊 */
+.dock .body-list{display:flex;flex-direction:row;gap:5px;margin:0;max-height:none;overflow:visible}
+.dock .body-row{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:9px;font-size:10px;white-space:nowrap;width:auto}
+.dock .body-row b{font-size:10px}
+.dock .body-row .bl-v{font-size:9px}
+
+/* 信息块：横向一行 */
+.dock .pinfo{flex-direction:row;align-items:center;gap:10px;margin:0;padding:0 9px;height:32px;font-size:10px;white-space:nowrap;flex:0 0 auto}
+.dock .pinfo>div{gap:4px}
+.dock .pinfo .k{font-size:9.5px}
+
+/* 滑块：标签 + 细轨道 + 数值，一行放下 */
+.dock .field{margin:0;gap:6px;font-size:10.5px;height:32px;flex:0 0 auto}
+.dock .field label{flex:0 0 auto;font-size:10px;color:var(--text-mute)}
+.dock .field input[type=range]{width:92px;flex:0 0 auto;height:7px}
+.dock .field input[type=range]::-webkit-slider-thumb{width:16px;height:16px}
+.dock .pval{font-size:10px;min-width:34px;flex:0 0 auto}
+
+/* 开关：横胶囊 */
+.dock .toggle{flex:0 0 auto;height:32px;min-height:32px;padding:0 10px;font-size:10.5px;gap:8px;border-radius:9px;white-space:nowrap;width:auto}
+.dock .toggle .ind{width:26px;height:14px;border-radius:7px}
+.dock .toggle .ind::after{width:10px;height:10px}
+.dock .toggle.on .ind::after{transform:translateX(12px)}
+
+.dock button.sm{height:30px;min-height:30px;padding:0 11px;font-size:10.5px;border-radius:9px}
+.dock button.full{width:auto}
+.dock textarea{flex:0 0 300px;height:32px;min-height:32px;padding:7px 10px;font-size:9.5px;line-height:1.35;resize:none}
+.dock #levelList{display:flex;gap:4px;overflow-x:auto;max-width:340px;scrollbar-width:thin;flex:0 0 auto}
+.dock #levelList>button{height:29px;min-height:29px;padding:0 9px;font-size:9.5px;white-space:nowrap;width:auto;flex:0 0 auto}
+
+/* 关卡编辑器浮层：托盘太窄放不下表单，单独浮出来 */
+.editor-pop{
+  display:none;position:fixed;right:18px;bottom:calc(var(--dock-h) + 42px);z-index:40;
+  width:min(430px,calc(100vw - 36px));max-height:min(70vh,560px);overflow:auto;
+  padding:12px 14px;background:var(--bg);box-shadow:var(--sh-rl);border-radius:var(--r-lg);
+}
+.editor-pop.show{display:block}
+.editor-pop .ep-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:8px;padding-bottom:6px;border-bottom:1px dashed var(--dark)}
+.editor-pop .ep-close{cursor:pointer;color:var(--text-mute);font-size:13px}
+.editor-pop .ep-close:hover{color:var(--red-deep)}
+.editor-pop .ep-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.editor-pop .field{margin-bottom:2px}
+.editor-pop .pinfo{display:block;margin-bottom:6px;line-height:1.7;font-size:11px}
 
 /* 通用组件 */
 .section-title{font-size:10.5px;color:var(--text-mute);font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin:0 0 8px;padding-left:4px;display:flex;align-items:center;gap:5px}

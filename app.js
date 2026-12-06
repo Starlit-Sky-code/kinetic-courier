@@ -2870,11 +2870,16 @@ function refreshLevelList(){
     list.appendChild(btn);
   });
 }
-$('btnToggleEditor').addEventListener('click',()=>{
-  const panel=$('editorPanel');const open=panel.style.display==='none';
-  panel.style.display=open?'block':'none';$('btnToggleEditor').textContent=open?'关闭编辑器':'打开关卡编辑器';
+function setEditorOpen(open){
+  const panel=$('editorPanel');if(!panel)return;
+  panel.classList.toggle('show',!!open);
+  const btn=$('btnToggleEditor');if(btn)btn.textContent=open?'关闭编辑器':'✎ 关卡编辑器';
   if(open)startEditing();
+}
+$('btnToggleEditor').addEventListener('click',()=>{
+  setEditorOpen(!$('editorPanel').classList.contains('show'));
 });
+if($('epClose'))$('epClose').addEventListener('click',()=>setEditorOpen(false));
 function startEditing(){const lv=currentLevel();$('ed_name').value=lv.name;$('ed_hint').value=lv.hint||'';$('ed_budget').value=lv.budget;$('ed_refCost').value=lv.refCost;state.editMode='place';syncEditorUI();}
 function syncEditorUI(){
   const lv=currentLevel(),info1=$('ed_markerInfo'),info2=$('ed_terrainInfo');
@@ -2903,9 +2908,9 @@ $('ed_delete').addEventListener('click',()=>{
   if(!confirm('确认删除？'))return;
   const ci=state.li-BUILTIN_LEVELS.length;state.customLevels.splice(ci,1);saveCustomLevels();refreshLevels();
   state.li=Math.min(state.li,state.allLevels.length-1);loadLevel(state.li);
-  $('editorPanel').style.display='none';$('btnToggleEditor').textContent='打开关卡编辑器';
+  setEditorOpen(false);
 });
-$('ed_cancel').addEventListener('click',()=>{$('editorPanel').style.display='none';$('btnToggleEditor').textContent='打开关卡编辑器';state.editMode='place';});
+$('ed_cancel').addEventListener('click',()=>{setEditorOpen(false);state.editMode='place';});
 
 /* ============ 左侧状态栏 ============ */
 let _srBallKey='',_srRows=null;
