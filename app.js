@@ -148,7 +148,7 @@ const BUILTIN_LEVELS=[
 
 /* ============ 状态 ============ */
 const state={li:3,mode:'edit',running:false,devMode:false,parts:[],undoStack:[],redoStack:[],selected:null,selBody:null,dragBody:null,dragHandle:null,dragPart:null,drawing:null,pendingTerrain:null,editMode:'place',tool:'ramp',elapsed:0,acc:0,lastT:0,
-  stillT:0,stillPaused:false,chartKey:null,hist:null,menuOpen:false,solutionPlay:false,
+  stillT:0,stillPaused:false,chartKey:'v',hist:null,menuOpen:false,solutionPlay:false,
   settings:{springK:1300,beltSpeed:400,fanPower:2500,magK:MAG_K_BASE,efield:4000,gravK:8000,boostPower:1500,timeScale:1,showForces:true,showBodyForces:true,showTrail:true,showField:true,showRef:true,autoPause:true},
   customLevels:[],allLevels:[],bestMap:{},bodies:[]};
 
@@ -172,6 +172,58 @@ function fitCanvas(){
   if(state.allLevels&&state.allLevels.length){try{render();}catch(e){}}
 }
 fitCanvas();
+
+/* ============ 整体布局：画布多大，先算清楚 ============
+   以前是把画布居中塞进一个 flex:1 的列里，再靠 --chrome-h 猜可用高度，
+   宽屏上两侧就会各剩一条空白带（而且随窗口变宽而变宽）。
+   现在按"真实可用高度 / 可用宽度"一起算：横竖哪个先卡住用哪个，
+   剩下的空间全部交给两侧面板和底部托盘，画布两边不再有缝。 */
+const STAGE_ASPECT=960/600;
+function layoutFrame(){
+  const app=document.querySelector('.app'),main=document.querySelector('.main');
+  if(!app||!main)return;
+  /* 假 DOM（单元测试）里没有布局引擎，量不出尺寸就别算 */
+  const rootStyle=document.documentElement&&document.documentElement.style;
+  if(!rootStyle||typeof rootStyle.setProperty!=='function')return;
+  const dock=$('dock'),rail=document.querySelector('.status-rail'),data=$('dataRail');
+  const cs=getComputedStyle(app);
+  const gapY=parseFloat(cs.rowGap)||0,gapX=parseFloat(cs.columnGap)||0;
+  const vis=el=>el&&getComputedStyle(el).display!=='none';
+  const px=(el,prop,fallback)=>el?(parseFloat(getComputedStyle(el)[prop])||fallback):fallback;
+  const dockOn=vis(dock),railOn=vis(rail),dataOn=vis(data);
+  const railMin=railOn?px(rail,'minWidth',0):0;
+  const dataMin=dataOn?px(data,'minWidth',0):0;
+  const appH=app.clientHeight,appW=app.clientWidth;
+  /* 顶栏、工具栏这类固定行先量掉，主行吃掉剩下的高度 */
+  let headH=0,rows=0;
+  for(const el of app.children){
+    if(getComputedStyle(el).display==='none')continue;
+    rows++;
+    if(el===main||el===dock)continue;
+    headH+=el.getBoundingClientRect().height;
+  }
+  const gaps=gapY*Math.max(0,rows-1);
+  const PAD_STAGE=7;                       /* .stage 的 7px 内边距要一起算 */
+  let dockH=dockOn?(dock.getBoundingClientRect().height||0):0;
+  const availW=Math.max(320,appW-railMin-dataMin-gapX*2-PAD_STAGE*2);
+  let mainH=Math.max(200,appH-headH-dockH-gaps-PAD_STAGE*2);
+  let h=Math.min(mainH,availW/STAGE_ASPECT);
+  /* 高度用不完（窗口很宽很扁）就把多余的给底部托盘：两边都不留死白 */
+  const slack=mainH-h;
+  if(dockOn&&slack>28){
+    const grown=Math.min(300,Math.round(dockH+slack));
+    if(grown>dockH+1){
+      dockH=grown;dock.style.height=dockH+'px';
+      mainH=Math.max(200,appH-headH-dockH-gaps-PAD_STAGE*2);
+      h=Math.min(mainH,availW/STAGE_ASPECT);
+    }
+  }
+  const sh=Math.max(240,Math.round(h));
+  rootStyle.setProperty('--stage-h',sh+'px');
+  rootStyle.setProperty('--stage-w',Math.round(sh*STAGE_ASPECT)+'px');
+  if(dockOn&&!dock.style.height)dock.style.height=Math.round(dockH)+'px';
+}
+layoutFrame();
 
 /* ============ 工具 ============ */
 let _bodyFont='';
@@ -2187,7 +2239,6 @@ window.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();if(e.shiftKey)redo();else undo();}
   if(e.key==='Escape'){
     if(tutLayer.classList.contains('show')){endTutorial();return;}
-    if(state.chartKey){closeChart();return;}
     if($('startMenu').classList.contains('show')){closeStartMenu();return;}
     if(PW.open){closePreview();return;}
     if($('modal').classList.contains('show'))hideModal();
@@ -2286,7 +2337,8 @@ function refreshObjPanel(){
   if(sizes){
     sizes.style.display=circle?'':'none';
     const st=sizes.previousElementSibling;
-    if(st&&st.classList&&st.classList.contains('section-title'))st.style.display=circle?'':'none';
+    /* 标题一直留着，否则方块模式下这一列没有抬头 */
+    if(st&&st.classList&&st.classList.contains('section-title'))st.style.display='';
   }
   const w=$('obj_w');
   if(w){w.value=Math.round(b.w||BODY_DEFAULT.w);const t=$('obj_w_v');if(t)t.textContent=Math.round(b.w||BODY_DEFAULT.w)+'px';if(w.parentElement)w.parentElement.style.display=circle?'none':'';}
@@ -2300,6 +2352,17 @@ function refreshEMStatus(){
   const eLine=ball.charge!==0?`<div><span class="k">电场</span> <span class="ok">✓（q=${ball.charge>0?'+1':'−1'}）</span></div>`:`<div><span class="k">电场</span> <span class="warn">✗ 无电荷</span></div>`;
   $('emStatus').innerHTML=magLine+eLine;
 }
+function setDockHint(){
+  const el=$('dockHint');if(!el)return;
+  const t=state.tool;
+  if(t==='circle'||t==='block'){
+    el.innerHTML='当前工具：<b>'+(t==='circle'?'圆形物体':'方形物体')+'</b> · 点画布连续放置，点已有物体可拖动';
+  }else if(COMPONENTS[t]){
+    el.innerHTML='当前工具：<b>'+COMPONENTS[t].name+'</b> · 在画布上按住拖动放置';
+  }else{
+    el.textContent='选一个装置，然后在画布上按住拖动放置';
+  }
+}
 function buildPartsGrid(){
   const mech=$('partsMech'),em=$('partsEM'),circ=$('partsCirc');
   mech.innerHTML='';em.innerHTML='';if(circ)circ.innerHTML='';
@@ -2310,7 +2373,7 @@ function buildPartsGrid(){
     btn.title=def.desc;
     btn.addEventListener('click',()=>{
       document.querySelectorAll('.card[data-type]').forEach(x=>x.classList.remove('on'));
-      btn.classList.add('on');state.tool=type;
+      btn.classList.add('on');state.tool=type;setDockHint();
       openPreview('part:'+type,btn);
       if(type==='efield' && (!currentObj()||currentObj().charge===0)){
         $('alertToast').textContent='注意：当前小球无电荷，不受电场力！请到“小球”标签切换为正/负电荷。';
@@ -2403,7 +2466,7 @@ function buildBodyGrid(){
     btn.addEventListener('click',()=>{
       document.querySelectorAll('.card[data-type]').forEach(x=>x.classList.remove('on'));
       btn.classList.add('on');
-      state.tool=tool;
+      state.tool=tool;setDockHint();
       toast('点画布放置物体，可连续放多个；点已有的物体可以拖动');
     });
     grid.appendChild(btn);
@@ -2799,7 +2862,7 @@ function refreshLevelList(){
   const list=$('levelList');if(!list)return;list.innerHTML='';
   state.allLevels.forEach((lv,i)=>{
     const btn=document.createElement('button');
-    btn.className='sm full';btn.style.marginBottom='5px';btn.style.justifyContent='space-between';
+    btn.className='sm full';btn.style.justifyContent='space-between';
     const isCustom=i>=BUILTIN_LEVELS.length;
     btn.innerHTML=`<span>${i+1}. ${lv.name}${isCustom?' ✦':''}</span>`;
     if(i===state.li)btn.style.boxShadow='var(--sh-is)';
@@ -3019,36 +3082,45 @@ const CHART_DEFS={
   em:{title:'F电 / F磁',series:[{k:'fe',c:'#3a80a0',n:'F电'},{k:'fm',c:'#b85a9e',n:'F磁'}]},
   gf:{title:'摩擦力 f',series:[{k:'f',c:'#c08018',n:'摩擦'}]},
 };
-let _chartCtx=null;
+let _chartCtx=null,_chartCss={w:0,h:0};
 function chartCtx(){if(!_chartCtx)_chartCtx=$('chartCv').getContext('2d');return _chartCtx;}
+/* 曲线位图跟着 CSS 尺寸走：右栏比原来窄得多，还用 1400×200 会糊成一片 */
+function fitChart(){
+  const cv=$('chartCv');if(!cv)return false;
+  const rect=cv.getBoundingClientRect();
+  if(rect.width<60||rect.height<50)return false;
+  const w=Math.round(rect.width),h=Math.round(rect.height);
+  const px=Math.round(w*DPR),py=Math.round(h*DPR);
+  _chartCss={w,h};
+  if(cv.width!==px||cv.height!==py){cv.width=px;cv.height=py;}
+  const c=chartCtx();c.setTransform(px/w,0,0,px/w,0,0);
+  return true;
+}
 function openChart(key){
   if(!CHART_DEFS[key])return;
-  if(state.chartKey===key){closeChart();return;}
   state.chartKey=key;
   $('chartPanel').classList.add('show');
-  document.querySelector('.app').classList.add('chart-open');
   document.querySelectorAll('#dashboard .dash-item').forEach(b=>b.classList.toggle('on',b.dataset.metric===key));
   const d=CHART_DEFS[key];
   $('chartTitle').textContent=d.title;
   $('chartLegend').innerHTML=d.series.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('');
-  requestAnimationFrame(fitCanvas);
+  fitChart();
   drawChart();
 }
 function closeChart(){
   state.chartKey=null;
   const panel=$('chartPanel');if(panel)panel.classList.remove('show');
-  const appEl=document.querySelector('.app');if(appEl)appEl.classList.remove('chart-open');
   document.querySelectorAll('#dashboard .dash-item').forEach(b=>b.classList.remove('on'));
-  requestAnimationFrame(fitCanvas);
 }
 /* 10 秒滑动窗口折线图 */
 function drawChart(){
   const cv=$('chartCv');if(!cv)return;
   const def=CHART_DEFS[state.chartKey];if(!def)return;
-  const c=chartCtx(),w=cv.width,h=cv.height;
+  if(!_chartCss.w&&!fitChart())return;
+  const c=chartCtx(),w=_chartCss.w,h=_chartCss.h;
   c.clearRect(0,0,w,h);
   const hist=state.hist;
-  const PADL=44,PADR=14,PADT=12,PADB=20;
+  const PADL=40,PADR=12,PADT=10,PADB=18;
   const iw=w-PADL-PADR,ih=h-PADT-PADB;
   const tEnd=hist&&hist.t.length?hist.t[hist.t.length-1]:0;
   const t0=Math.max(0,tEnd-CHART_WINDOW),t1=Math.max(tEnd,t0+.5);
@@ -3112,7 +3184,8 @@ function fmtTick(v){
 document.querySelectorAll('#dashboard .dash-item').forEach(btn=>{
   btn.addEventListener('click',()=>openChart(btn.dataset.metric));
 });
-$('chartClose').addEventListener('click',closeChart);
+/* 曲线常驻在右侧数据栏里，没有"关掉"这回事：点同一张卡片只是换系列 */
+if($('chartClose'))$('chartClose').addEventListener('click',closeChart);
 
 function syncUI(){
   const lv=currentLevel();$('lvName').textContent=lv.name;
@@ -3369,8 +3442,11 @@ function positionPreview(anchor){
   if(anchor){
     const r=anchor.getBoundingClientRect();
     if(r.width>0&&r.height>0){
-      if(innerWidth>=1180&&r.left-ww-14>12){x=r.left-ww-14;y=r.top-30;}
-      else if(r.right+14+ww<innerWidth){x=r.right+14;y=r.top-30;}
+      const lift=wh+12;   /* 下方没地方了就往锚点上面放 */
+      const above=(r.top-lift>8)?r.top-wh-12:r.top-30;
+      if(innerWidth>=1180&&r.left-ww-14>12){x=r.left-ww-14;y=above;}
+      else if(r.right+14+ww<innerWidth){x=r.right+14;y=above;}
+      else y=above;
     }
   }
   x=clamp(x,12,Math.max(12,innerWidth-ww-12));
@@ -3559,12 +3635,12 @@ function drawMenuHero(ts){
 const TUT_STEPS=[
   {sel:'.stage',place:'right',title:'在画布上拖拽',
    text:'按住鼠标（或手指）在画布上拖出一条线段，松开就会放置当前选中的装置。第 1 关试试从左上往右下拖一条斜面，物体（默认小球）会顺着滑下去。'},
-  {sel:'.tabs',place:'left',before:()=>switchTab('tabBall'),title:'六个分类标签',
-   text:'侧栏按「物体 / 力学 / 电磁 / 电路 / 开发 / 设置」分类。点任意卡片除了选中它，还会弹出可拖动的动态预览浮窗，先看清楚再决定用不用。'},
+  {sel:'.tabs',place:'top',before:()=>switchTab('tabBall'),title:'底部装置库',
+   text:'装置都收在下面这条托盘里，按「物体 / 力学 / 电磁 / 电路 / 开发 / 设置」分成六类。点卡片不只是选中，还会弹出可拖动的动态预览，先看清楚再用；「清空所有装置」在托盘右上角。'},
   {sel:'#btnRun',place:'bottom',title:'运行与单步',
    text:'画好轨道后点「运行」；想逐帧观察就点「单步」。空格键随时暂停 / 继续，「重置」让小球回到起点。'},
-  {sel:'.dashboard',place:'top',title:'实时数据看板',
-   text:'底部看板实时显示坐标、速度、动能、支持力，以及电场力、磁力、引力、摩擦力的大小，方便你判断方案靠不靠谱。'},
+  {sel:'#dashboard',place:'left',title:'右侧实时数据',
+   text:'右边一栏实时显示坐标、速度、动能、支持力、电场力/磁力、摩擦力。点任意一张卡片，下面的曲线就切到那个量，跑完一段能直接看出它怎么变的。'},
   {sel:'#btnNext',place:'left',title:'交付与小星星',
    text:'小球进入终点圈即结算：花费越少、用时越短星级越高。先能过，再省预算，最后追求三星。'},
   {sel:'#btnMenu',place:'left',title:'随时回到开始菜单',
@@ -3597,7 +3673,14 @@ function renderTut(){
     endTutorial();return;
   }
   try{el.scrollIntoView({block:'center',inline:'nearest'});}catch(e){}
-  requestAnimationFrame(()=>requestAnimationFrame(()=>placeTut(el,s)));
+  /* 元素可能还没排好版（首帧/切标签），量到 0 就等下一帧再试 */
+  let tries=0;
+  const tryPlace=()=>{
+    const r=el.getBoundingClientRect();
+    if(!r.width&&!r.height&&tries++<20){requestAnimationFrame(tryPlace);return;}
+    placeTut(el,s);
+  };
+  requestAnimationFrame(()=>requestAnimationFrame(tryPlace));
 }
 function placeTut(el,s){
   if(!tutLayer.classList.contains('show'))return;
@@ -3622,12 +3705,21 @@ $('tutNext').addEventListener('click',()=>{
 $('tutPrev').addEventListener('click',()=>{if(tutIdx>0){tutIdx--;renderTut();}});
 $('tutSkip').addEventListener('click',()=>endTutorial());
 $('btnTut').addEventListener('click',startTutorial);
+let _relayoutRaf=0;
+function relayout(){
+  if(_relayoutRaf)return;
+  _relayoutRaf=requestAnimationFrame(()=>{
+    _relayoutRaf=0;
+    layoutFrame();fitCanvas();fitChart();
+    if(state.chartKey)drawChart();
+    tabRailSync(true);
+  });
+}
 window.addEventListener('resize',()=>{
-  requestAnimationFrame(fitCanvas);
-  tabRailSync(true);
+  relayout();
   if(tutLayer.classList.contains('show')){
     const s=TUT_STEPS[tutIdx],el=s&&document.querySelector(s.sel);
-    if(el)placeTut(el,s);
+    if(el)requestAnimationFrame(()=>placeTut(el,s));
   }
 });
 
@@ -3746,6 +3838,7 @@ function learnEnter(){
   document.querySelectorAll('.ms').forEach(b=>b.classList.toggle('on',b.dataset.mode==='learn'));
   hideModal();closeStartMenu();
   if(!AI.seeded){AI.seeded=true;const b=aiBubble('bot');if(b)aiText(b,AI_GREET);}
+  relayout();
   const input=$('aiInput');if(input)setTimeout(()=>input.focus(),50);
 }
 function learnExit(){
@@ -3753,6 +3846,7 @@ function learnExit(){
   if(document.body&&document.body.classList)document.body.classList.remove('mode-learn');
   document.querySelectorAll('.ms').forEach(b=>b.classList.toggle('on',b.dataset.mode==='play'));
   loadLevel(state.li);
+  relayout();
 }
 
 /* 图片附件：读进来 → 缩到 ≤1024px → 存 dataURL */
@@ -4022,14 +4116,17 @@ function init(){
   state.customLevels=loadCustomLevels();
   state.bestMap=JSON.parse(localStorage.getItem('lxkd_best_v20')||'{}');
   refreshLevels();
-  buildBallMaterials();buildBallSizes();buildPartsGrid();
+  buildBallMaterials();buildBallSizes();buildPartsGrid();setDockHint();
   loadLevel(3); // 默认加载第 4 关，方便直接测试电场
   updateUndoRedo();refreshDevUI();
   // 菜单二级项的入场错峰：只写一次 --i，动画随 display 切换自然重放
   document.querySelectorAll('.sm-list .sm-item').forEach((el,i)=>el.style.setProperty('--i',i));
   requestAnimationFrame(loop);
   openStartMenu();
+  layoutFrame();fitCanvas();openChart(state.chartKey||'v');
   tabRailSync(true);
+  /* 字体/滚动条稳定后再量一次，首帧的测量常常差几像素 */
+  requestAnimationFrame(()=>relayout());
   if(window.ResizeObserver)new ResizeObserver(()=>tabRailSync(true)).observe(document.querySelector('.tabs'));
 }
 init();

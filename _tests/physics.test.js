@@ -451,21 +451,22 @@ test('曲线：坐标轴刻度与数据范围匹配', () => {
   return `v∈[${vmin.toFixed(0)},${vmax.toFixed(0)}] 轴 [${lo},${hi}]`;
 });
 
-test('曲线：点卡片开/关，再点同一张收起', () => {
+test('曲线：右栏常驻，点卡片切换系列', () => {
+  /* 曲线搬到右侧数据栏后不再折叠：点同一张卡片只是重新选中，不会收起 */
   app.eval('closeChart()');
   app.eval('openChart("em")');
   const a = app.eval('state.chartKey');
   const shownA = app.el('chartPanel').classList.contains('show');
-  const onA = app.el('chartPanel').classList.contains('show');
+  ok(a === 'em' && shownA, '第一次点击未展开');
   app.eval('openChart("em")');
-  const b = app.eval('state.chartKey');
-  const shownB = app.el('chartPanel').classList.contains('show');
-  ok(a === 'em' && shownA && onA, '第一次点击未展开');
-  ok(b === null && !shownB, '第二次点击未收起');
+  ok(app.eval('state.chartKey') === 'em' && app.el('chartPanel').classList.contains('show'),
+    '再点同一张时曲线不应消失');
   app.eval('openChart("gf")');
   ok(app.eval('state.chartKey') === 'gf', '切换到另一张卡片失败');
-  app.eval('closeChart()');
-  return '开/关/切换 正常';
+  const title = app.el('chartTitle').textContent;
+  ok(title === '摩擦力 f', `曲线标题没跟着切，实际「${title}」`);
+  app.eval('openChart("v")');
+  return '常驻 / 切换 正常';
 });
 
 test('参考答案：有答案的关卡都能按答案跑通（且不超预算）', () => {

@@ -76,7 +76,7 @@
   <div class="stage-wrap">
     <div class="stage" id="stage">
       <canvas id="cv"></canvas>
-      
+
       <!-- 属性面板（悬浮显示） -->
       <div class="prop-panel" id="propPanel">
         <div class="prop-header">
@@ -88,157 +88,39 @@
 
       <div class="alert-toast" id="alertToast">当前小球不带电，不受电场力！</div>
     </div>
-    
-    <!-- 底部数据看板（点卡片看曲线） -->
+  </div>
+
+  <!-- 右侧数据栏：点卡片 → 下面的曲线切到那个量 -->
+  <aside class="data-rail" id="dataRail">
+    <div class="dr-head"><b>实时数据</b><span id="drSub">点卡片切换曲线</span></div>
+
     <div class="dashboard" id="dashboard">
       <button class="dash-item" data-metric="pos" title="点击查看坐标曲线"><span class="k">坐标</span><span class="v" id="d_pos">—</span><i class="dash-tip">曲线</i></button>
       <button class="dash-item" data-metric="v" title="点击查看速度曲线"><span class="k">速度 |v|</span><span class="v" id="d_v">—</span><i class="dash-tip">曲线</i></button>
       <button class="dash-item" data-metric="ek" title="点击查看动能曲线"><span class="k">动能 Ek</span><span class="v" id="d_ek">—</span><i class="dash-tip">曲线</i></button>
       <button class="dash-item" data-metric="n" title="点击查看支持力曲线"><span class="k">支持力 N</span><span class="v" id="d_n">—</span><i class="dash-tip">曲线</i></button>
       <button class="dash-item highlight" data-metric="em" title="点击查看电场力 / 磁场力曲线"><span class="k">F电 / F磁</span><span class="v"><span id="d_fe">—</span> / <span id="d_fm">—</span></span><i class="dash-tip">曲线</i></button>
-      <button class="dash-item" data-metric="gf" title="点击查看摩擦力曲线"><span class="k">摩擦 f</span><span class="v"><span id="d_f">—</span></span><i class="dash-tip">曲线</i></button>
+      <button class="dash-item" data-metric="gf" title="点击查看摩擦力曲线"><span class="k">摩擦 f</span><span class="v" id="d_f">—</span><i class="dash-tip">曲线</i></button>
     </div>
 
-    <!-- 实时曲线（点看板卡片展开） -->
-    <div class="chart-panel" id="chartPanel">
+    <!-- 实时曲线：常驻，卡片切系列 -->
+    <div class="chart-panel show" id="chartPanel">
       <div class="chart-head">
         <span class="chart-title" id="chartTitle">曲线</span>
-        <span class="chart-legend" id="chartLegend"></span>
         <span class="chart-stat" id="chartStat"></span>
-        <button class="chart-close" id="chartClose" title="收起曲线（Esc）">✕</button>
       </div>
-      <canvas class="chart-canvas" id="chartCv" width="1400" height="200"></canvas>
-      <div class="chart-empty" id="chartEmpty">点「运行」后开始记录曲线</div>
+      <div class="chart-legend" id="chartLegend"></div>
+      <div class="chart-plot">
+        <canvas class="chart-canvas" id="chartCv" width="640" height="420"></canvas>
+        <div class="chart-empty" id="chartEmpty">点「运行」后开始记录曲线</div>
+      </div>
     </div>
 
-    <!-- 底部图例 -->
+    <!-- 图例 -->
     <div class="legend" id="legend">
       <span class="lg"><b style="color:#3a9858">v 速度</b></span>
       <span class="lg"><b style="color:#d84848">mg 重力</b><b style="color:#3a70c8">N 支持力</b><b style="color:#c08018">f 摩擦</b><b style="color:#c04878">F弹</b></span>
       <span class="lg"><b style="color:#3a80a0">F电</b><b style="color:#b85a9e">F磁</b><b style="color:#3a8a6a">F风</b></span>
-    </div>
-  </div>
-
-  <aside class="sidebar">
-    <div class="tabs">
-      <span class="tab-rail" id="tabRail" aria-hidden="true"></span>
-      <button class="tab on" data-panel="tabBall"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/></svg>物体</button>
-      <button class="tab" data-panel="tabMech"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>力学</button>
-      <button class="tab" data-panel="tabEM"><svg viewBox="0 0 24 24"><path d="M6 4v10a6 6 0 0 0 12 0V4"/><path d="M6 4h4M14 4h4"/></svg>电磁</button>
-      <button class="tab" data-panel="tabCirc"><svg viewBox="0 0 24 24"><path d="M2 12h5"/><circle cx="9.5" cy="12" r="2.2"/><path d="M11.7 12h4.6"/><path d="M18.5 9v6"/><path d="M16.3 12H22"/></svg>电路</button>
-      <button class="tab dev" data-panel="tabDev"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>开发</button>
-      <button class="tab" data-panel="tabSet"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置</button>
-    </div>
-    <div class="tab-content">
-      <!-- 物体配置（圆形 / 方形同一套） -->
-      <div class="tab-panel show" id="tabBall">
-        <div class="section-title ball">物体</div>
-        <div class="grid" id="partsBody"></div>
-        <div class="pinfo" id="bodyInfo"></div>
-        <div class="body-list" id="bodyList"></div>
-
-        <div class="section-title ball section-gap">形状</div>
-        <div class="seg-grid" id="objShape">
-          <button class="seg" data-shape="circle"><b>圆形</b><i>球 · 滚动</i></button>
-          <button class="seg" data-shape="box"><b>方形</b><i>块 · 滑动</i></button>
-        </div>
-
-        <div class="section-title ball section-gap">材质</div>
-        <div class="grid" id="ballMaterials"></div>
-        <div class="section-title ball section-gap">大小 / 尺寸</div>
-        <div class="grid three" id="ballSizes"></div>
-        <div class="field"><label>边长</label><input type="range" id="obj_w" min="24" max="120" step="4"><span class="pval" id="obj_w_v">44px</span></div>
-        <div class="field"><label>摩擦 μ</label><input type="range" id="obj_mu" min="0" max="1" step="0.05"><span class="pval" id="obj_mu_v">0.35</span></div>
-        <button class="full" id="btnResetBall">恢复关卡默认</button>
-
-      </div>
-
-      <!-- 力学装置 -->
-      <div class="tab-panel" id="tabMech">
-        <div class="section-title">力学装置</div>
-        <div class="grid" id="partsMech"></div>
-        <div class="btn-row"><button class="sm danger" id="btnClearAll">清空所有装置</button></div>
-      </div>
-
-      <!-- 电磁与特殊装置 -->
-      <div class="tab-panel" id="tabEM">
-        <div class="section-title em">电磁装置</div>
-        <div class="grid" id="partsEM"></div>
-                <div class="grid" id="partsSpecial"></div>
-        <div class="section-title em section-gap">当前状态</div>
-        <div class="pinfo" id="emStatus"></div>
-        <div class="section-title em section-gap">场强设置</div>
-        <div class="field"><label>磁力 k</label><input type="range" id="em_magK" min="5000000" max="60000000" step="1000000" value="20000000"><span class="pval" id="em_magK_v">20M</span></div>
-        <div class="field"><label>电场 E</label><input type="range" id="em_E" min="1000" max="8000" step="100" value="4000"><span class="pval" id="em_E_v">4000</span></div>
-                      </div>
-      
-      <!-- 电路 / 工程 -->
-      <div class="tab-panel" id="tabCirc">
-        <div class="section-title">电路元件</div>
-        <div class="grid" id="partsCirc"></div>
-        <div class="section-title section-gap">用电状态</div>
-        <div class="pinfo" id="circStatus"></div>
-        <div class="section-title section-gap">怎么接</div>
-        <div class="seg-tip">电池、导线、开关、电灯、闸门的<b>两端就是接线柱</b>，端点相距 16px 以内算接上。电池正负极被同一块铜连起来（回路闭合）才会通电：电灯亮、闸门打开。<br>编辑模式下<b>点一下开关</b>就能开合。</div>
-      </div>
-
-      <!-- 开发者模式 -->
-      <div class="tab-panel" id="tabDev">
-        <div class="section-title dev">开发者模式</div>
-        <div class="pinfo" id="devStatus"></div>
-        <button class="full magnet" id="btnDevToggle" style="margin-bottom:8px">开启开发者模式</button>
-        <div class="section-title dev section-gap">沙盒</div>
-        <div class="pinfo" id="sandboxInfo"></div>
-        <button class="full" id="btnSandbox" style="margin-bottom:6px">🧪 新建沙盒（清空画布）</button>
-        <button class="full warn" id="btnDevClearCanvas" style="margin-bottom:6px">🧹 清空地形 / 装置 / 方块</button>
-        <div class="section-title dev section-gap">导出 / 导入</div>
-        <div class="btn-row">
-          <button class="sm" id="btnDevExport">📤 导出当前</button>
-          <button class="sm" id="btnDevExportAll">📦 导出全部</button>
-        </div>
-        <div class="btn-row">
-          <button class="sm" id="btnDevImport">📥 导入</button>
-          <button class="sm danger" id="btnDevClear">🗑️ 清空</button>
-        </div>
-        <div class="section-title dev section-gap">JSON 数据</div>
-        <textarea id="devData" placeholder="导出后显示 JSON；也可粘贴 JSON 点导入"></textarea>
-        <div class="section-title dev section-gap">快速测试</div>
-        <button class="full" id="btnDevSample" style="margin-bottom:6px">⚡ 示例关卡（引力+传送+电场）</button>
-        <button class="full" id="btnDevTestE" style="margin-bottom:6px">🧪 电场测试场</button>
-      </div>
-      
-      <!-- 设置与关卡列表 -->
-      <div class="tab-panel" id="tabSet">
-        <div class="section-title">显示</div>
-        <button class="full toggle on" id="btnToggleForce" style="margin-bottom:6px">受力分析<span class="ind"></span></button>
-        <button class="full toggle on" id="btnToggleBodyForce" style="margin-bottom:6px">物体受力箭头<span class="ind"></span></button>
-        <button class="full toggle on" id="btnToggleField" style="margin-bottom:6px">场可视化<span class="ind"></span></button>
-        <button class="full toggle on" id="btnToggleTrail" style="margin-bottom:6px">运动轨迹<span class="ind"></span></button>
-        <button class="full toggle on" id="btnToggleRef" style="margin-bottom:6px">参考线<span class="ind"></span></button>
-        <div class="section-title section-gap">全局参数</div>
-        <div class="field"><label>弹簧 k</label><input type="range" id="g_k" min="600" max="2600" step="50" value="1300"><span class="pval" id="g_k_v">1300</span></div>
-        <div class="field"><label>传送带 v</label><input type="range" id="g_v" min="100" max="700" step="20" value="400"><span class="pval" id="g_v_v">400</span></div>
-        <div class="field"><label>风扇 F</label><input type="range" id="g_f" min="800" max="5000" step="100" value="2500"><span class="pval" id="g_f_v">2500</span></div>
-        <div class="section-title section-gap">运行</div>
-        <button class="full toggle on" id="btnToggleAutoPause" style="margin-bottom:6px" title="小球连续 3 秒几乎不动时自动暂停">静止 3 秒自动暂停<span class="ind"></span></button>
-        <div class="section-title section-gap">关卡列表</div>
-        <div id="levelList" style="margin-bottom:8px"></div>
-        <button class="full warn" id="btnToggleEditor">打开关卡编辑器</button>
-        <div id="editorPanel" style="display:none;margin-top:10px">
-          <div class="field"><label>名称</label><input type="text" id="ed_name"></div>
-          <div class="field"><label>提示</label><input type="text" id="ed_hint"></div>
-          <div class="field"><label>预算</label><input type="number" id="ed_budget" value="200" min="50" step="10"></div>
-          <div class="field"><label>参考成本</label><input type="number" id="ed_refCost" value="150" min="50" step="10"></div>
-          <div class="section-title section-gap">标记点</div>
-          <div class="btn-row"><button class="sm" id="ed_setStart">设起点</button><button class="sm" id="ed_setGoal">设终点</button></div>
-          <div class="pinfo" id="ed_markerInfo"></div>
-          <div class="section-title section-gap">地形</div>
-          <div class="btn-row"><button class="sm" id="ed_drawTerrain">绘制</button><button class="sm danger" id="ed_clearTerrain">清空</button></div>
-          <div class="pinfo" id="ed_terrainInfo"></div>
-          <div class="btn-row" style="margin-top:10px"><button class="primary" id="ed_save">保存</button><button class="danger" id="ed_delete">删除</button></div>
-          <button class="full sm" id="ed_cancel" style="margin-top:4px">取消</button>
-        </div>
-      </div>
     </div>
   </aside>
 
@@ -256,6 +138,173 @@
       <button id="aiSend">发送</button>
     </div>
   </aside>
+</div>
+
+<!-- 底部托盘：装置库（原来在右侧栏里） -->
+<div class="dock" id="dock">
+  <div class="dock-top">
+    <div class="tabs">
+      <span class="tab-rail" id="tabRail" aria-hidden="true"></span>
+      <button class="tab on" data-panel="tabBall"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/></svg>物体</button>
+      <button class="tab" data-panel="tabMech"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>力学</button>
+      <button class="tab" data-panel="tabEM"><svg viewBox="0 0 24 24"><path d="M6 4v10a6 6 0 0 0 12 0V4"/><path d="M6 4h4M14 4h4"/></svg>电磁</button>
+      <button class="tab" data-panel="tabCirc"><svg viewBox="0 0 24 24"><path d="M2 12h5"/><circle cx="9.5" cy="12" r="2.2"/><path d="M11.7 12h4.6"/><path d="M18.5 9v6"/><path d="M16.3 12H22"/></svg>电路</button>
+      <button class="tab dev" data-panel="tabDev"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>开发</button>
+      <button class="tab" data-panel="tabSet"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置</button>
+    </div>
+    <div class="dock-hint" id="dockHint">选一个装置，然后在画布上按住拖动</div>
+    <div class="dock-acts">
+      <button class="sm" id="btnClearAll" title="删掉画布上所有装置（沙盒里连关卡自带的一起删）">清空所有装置</button>
+    </div>
+  </div>
+
+  <div class="tab-content">
+    <!-- 物体配置（圆形 / 方形同一套） -->
+    <div class="tab-panel show" id="tabBall">
+      <div class="dc" style="flex-grow:.85">
+        <div class="section-title ball">放置</div>
+        <div class="dock-row" id="partsBody"></div>
+        <div class="pinfo" id="bodyInfo"></div>
+      </div>
+      <div class="dc" style="flex-grow:1.1">
+        <div class="section-title ball">物体列表</div>
+        <div class="body-list" id="bodyList"></div>
+      </div>
+      <div class="dc" style="flex-grow:1.6">
+        <div class="section-title ball">形状 / 材质</div>
+        <div class="seg-grid" id="objShape">
+          <button class="seg" data-shape="circle"><b>圆形</b><i>球 · 滚动</i></button>
+          <button class="seg" data-shape="box"><b>方形</b><i>块 · 滑动</i></button>
+        </div>
+        <div class="dock-row" id="ballMaterials" style="margin-top:5px"></div>
+      </div>
+      <div class="dc" style="flex-grow:1.05">
+        <div class="section-title ball">尺寸</div>
+        <div class="dock-row" id="ballSizes"></div>
+        <div class="field"><label>边长</label><input type="range" id="obj_w" min="24" max="120" step="4"><span class="pval" id="obj_w_v">44px</span></div>
+        <div class="field"><label>摩擦 μ</label><input type="range" id="obj_mu" min="0" max="1" step="0.05"><span class="pval" id="obj_mu_v">0.35</span></div>
+        <button class="full sm" id="btnResetBall">恢复关卡默认</button>
+      </div>
+    </div>
+
+    <!-- 力学装置 -->
+    <div class="tab-panel" id="tabMech">
+      <div class="dc">
+        <div class="section-title">力学装置</div>
+        <div class="dock-row" id="partsMech"></div>
+      </div>
+    </div>
+
+    <!-- 电磁与特殊装置 -->
+    <div class="tab-panel" id="tabEM">
+      <div class="dc" style="flex-grow:1">
+        <div class="section-title em">电磁装置</div>
+        <div class="dock-row" id="partsEM"></div>
+        <div class="section-title em" style="margin-top:7px">当前状态</div>
+        <div class="pinfo" id="emStatus"></div>
+      </div>
+      <div class="dc" style="flex-grow:.9">
+        <div class="section-title em">场强设置</div>
+        <div class="field"><label>磁力 k</label><input type="range" id="em_magK" min="5000000" max="60000000" step="1000000" value="20000000"><span class="pval" id="em_magK_v">20M</span></div>
+        <div class="field"><label>电场 E</label><input type="range" id="em_E" min="1000" max="8000" step="100" value="4000"><span class="pval" id="em_E_v">4000</span></div>
+        <div class="seg-tip">磁铁只吸引铁磁材料；电场只推带电荷的物体。</div>
+      </div>
+    </div>
+
+    <!-- 电路 / 工程 -->
+    <div class="tab-panel" id="tabCirc">
+      <div class="dc" style="flex-grow:1.1">
+        <div class="section-title">电路元件</div>
+        <div class="dock-row" id="partsCirc"></div>
+        <div class="section-title" style="margin-top:7px">用电状态</div>
+        <div class="pinfo" id="circStatus"></div>
+      </div>
+      <div class="dc" style="flex-grow:1.4">
+        <div class="section-title">怎么接</div>
+        <div class="seg-tip">电池、导线、开关、电灯、闸门的<b>两端就是接线柱</b>，端点相距 16px 以内算接上。电池正负极被同一块铜连起来（回路闭合）才会通电：电灯亮、闸门打开。<br>编辑模式下<b>点一下开关</b>就能开合。</div>
+      </div>
+    </div>
+
+    <!-- 开发者模式 -->
+    <div class="tab-panel" id="tabDev">
+      <div class="dc" style="flex-grow:.9">
+        <div class="section-title dev">开发者模式</div>
+        <div class="pinfo" id="devStatus"></div>
+        <button class="full magnet" id="btnDevToggle">开启开发者模式</button>
+      </div>
+      <div class="dc" style="flex-grow:1">
+        <div class="section-title dev">沙盒</div>
+        <div class="pinfo" id="sandboxInfo"></div>
+        <div class="btn-row">
+          <button class="sm" id="btnSandbox">🧪 新建沙盒</button>
+          <button class="sm warn" id="btnDevClearCanvas">🧹 清空画布</button>
+        </div>
+      </div>
+      <div class="dc" style="flex-grow:1">
+        <div class="section-title dev">导出 / 导入</div>
+        <div class="btn-row">
+          <button class="sm" id="btnDevExport">📤 导出当前</button>
+          <button class="sm" id="btnDevExportAll">📦 导出全部</button>
+        </div>
+        <div class="btn-row">
+          <button class="sm" id="btnDevImport">📥 导入</button>
+          <button class="sm danger" id="btnDevClear">🗑️ 清空</button>
+        </div>
+      </div>
+      <div class="dc" style="flex-grow:1.6">
+        <div class="section-title dev">JSON 数据</div>
+        <textarea id="devData" placeholder="导出后显示 JSON；也可粘贴 JSON 点导入"></textarea>
+      </div>
+      <div class="dc" style="flex-grow:.8">
+        <div class="section-title dev">快速测试</div>
+        <div class="btn-row">
+          <button class="sm" id="btnDevSample">⚡ 示例关卡</button>
+          <button class="sm" id="btnDevTestE">🧪 电场测试场</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 设置与关卡列表 -->
+    <div class="tab-panel" id="tabSet">
+      <div class="dc" style="flex-grow:1.15">
+        <div class="section-title">显示</div>
+        <div class="dc-grid">
+        <button class="full toggle on" id="btnToggleForce">受力分析<span class="ind"></span></button>
+        <button class="full toggle on" id="btnToggleBodyForce">物体受力箭头<span class="ind"></span></button>
+        <button class="full toggle on" id="btnToggleField">场可视化<span class="ind"></span></button>
+        <button class="full toggle on" id="btnToggleTrail">运动轨迹<span class="ind"></span></button>
+        <button class="full toggle on" id="btnToggleRef">参考线<span class="ind"></span></button>
+        </div>
+      </div>
+      <div class="dc" style="flex-grow:1.1">
+        <div class="section-title">全局参数</div>
+        <div class="field"><label>弹簧 k</label><input type="range" id="g_k" min="600" max="2600" step="50" value="1300"><span class="pval" id="g_k_v">1300</span></div>
+        <div class="field"><label>传送带 v</label><input type="range" id="g_v" min="100" max="700" step="20" value="400"><span class="pval" id="g_v_v">400</span></div>
+        <div class="field"><label>风扇 F</label><input type="range" id="g_f" min="800" max="5000" step="100" value="2500"><span class="pval" id="g_f_v">2500</span></div>
+        <button class="full toggle on" id="btnToggleAutoPause" title="物体连续 3 秒几乎不动时自动暂停" style="margin-top:4px">静止 3 秒自动暂停<span class="ind"></span></button>
+      </div>
+      <div class="dc" style="flex-grow:.95">
+        <div class="section-title">关卡列表</div>
+        <div id="levelList"></div>
+        <button class="full warn" id="btnToggleEditor">打开关卡编辑器</button>
+      </div>
+      <div class="dc" id="editorPanel" style="display:none;flex-grow:1.6">
+        <div class="section-title">关卡编辑器</div>
+        <div class="field"><label>名称</label><input type="text" id="ed_name"></div>
+        <div class="field"><label>提示</label><input type="text" id="ed_hint"></div>
+        <div class="field"><label>预算</label><input type="number" id="ed_budget" value="200" min="50" step="10"></div>
+        <div class="field"><label>参考成本</label><input type="number" id="ed_refCost" value="150" min="50" step="10"></div>
+        <div class="section-title section-gap">标记点</div>
+        <div class="btn-row"><button class="sm" id="ed_setStart">设起点</button><button class="sm" id="ed_setGoal">设终点</button></div>
+        <div class="pinfo" id="ed_markerInfo"></div>
+        <div class="section-title section-gap">地形</div>
+        <div class="btn-row"><button class="sm" id="ed_drawTerrain">绘制</button><button class="sm danger" id="ed_clearTerrain">清空</button></div>
+        <div class="pinfo" id="ed_terrainInfo"></div>
+        <div class="btn-row" style="margin-top:10px"><button class="primary" id="ed_save">保存</button><button class="danger" id="ed_delete">删除</button></div>
+        <button class="full sm" id="ed_cancel" style="margin-top:4px">取消</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 </div>
