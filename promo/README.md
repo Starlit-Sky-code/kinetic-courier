@@ -26,6 +26,7 @@ node promo/verify.mjs --stills /tmp/kc   # 顺便把 15 幕截图导到指定目
 ```
 promo/
   deck.html     单文件演示层：15 幕 HTML + 内联 CSS/JS（Canvas 图形、SVG 图解、CSS 动画）
+  演讲稿.md     纯口播稿：逐幕，无时间码
   build.mjs     校验 + 产出根目录 promo.html（断言无外链 / 无引擎 / 幕数一致）
   verify.mjs    CDP 校验器（逐幕截图 + 文本画框 + Canvas 后备尺寸 + 真键鼠交互 + 收尾跳转）
 promo.html      唯一交付物（项目根目录，与 index.html 同级）

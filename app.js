@@ -2730,6 +2730,103 @@ function aiPickImage(file){
   reader.readAsDataURL(file);
 }
 
+/* 预设播放：逐条吐推理、打字输出正文、最后把预设关卡画到左侧 */
+async function aiSendDemo(text,image,box,wait){
+  if(wait&&wait.parentNode)wait.remove();
+  const c=aiPickCase(text,Boolean(image));
+  let tl=null;
+  if(typeof window.createThoughtLine==='function'){tl=window.createThoughtLine(box);tl.start();}
+  for(const line of c.reasoning){
+    if(tl)tl.reasoning(line+'\n');
+    await aiSleep(180);
+  }
+  if(tl)tl.finish();
+  const answer=document.createElement('div');answer.className='ai-text';box.appendChild(answer);
+  /* 打字机 */
+  const chars=[...c.answer];
+  for(let i=0;i<chars.length;i+=3){
+    answer.textContent=chars.slice(0,i+3).join('');
+    aiScroll();
+    await aiSleep(12);
+  }
+  answer.innerHTML=aiFormat(c.answer);
+  if(aiBuildLevel(c.level)){
+    const tag=document.createElement('div');
+    tag.className='ai-build';tag.textContent='已在左侧建模：'+c.level.name;
+    box.appendChild(tag);
+  }
+  aiScroll();
+  AI.busy=false;
+  const btn=$('aiSend');if(btn)btn.disabled=false;
+}
+
+/* ===== 预设题库：不联网也能演示 =====
+   上传图片只作展示；分析、讲解、建模全部来自这里的预设。 */
+const AI_LIVE=false;                 /* true 才走真实模型 */
+const DEMO_CASES=[
+  {
+    id:'incline', keys:['斜面','下滑','倾角','摩擦','物块','加速度'],
+    title:'斜面下滑',
+    reasoning:[
+      '先看题目给的条件：质量、倾角、摩擦因数，求加速度。',
+      '物块在斜面上受三个力：重力 mg、支持力 N、滑动摩擦 f。',
+      '垂直斜面方向没有加速度，所以 N = mg·cosθ。',
+      '沿斜面方向列方程：ma = mg·sinθ − μ·mg·cosθ。',
+      '质量约掉，加速度只跟倾角和摩擦有关。',
+    ],
+    answer:'**受力分析**：\n重力 mg 分解为沿斜面 mg·sinθ 与垂直斜面 mg·cosθ。\n\n**列方程**：\na = g(sinθ − μcosθ)\n\n**代入**（θ=37°，μ=0.5，g=10）：\na = 10×(0.6 − 0.5×0.8) = **2 m/s²**\n\n方向沿斜面向下，物块做匀加速直线运动。',
+    level:{name:'斜面下滑',terrain:[{a:{x:0,y:560},b:{x:960,y:560}},{a:{x:160,y:180},b:{x:820,y:520}}],
+      props:[],start:{x:220,y:150},goal:{x:900,y:500,r:28}},
+  },
+  {
+    id:'spring', keys:['弹簧','静止','平衡','墙','系','37'],
+    title:'斜面弹簧平衡',
+    reasoning:[
+      '物块静止，说明合外力为零——这是静力学问题。',
+      '弹簧与竖直方向成 37°，斜面倾角也是 37°，几何上弹簧垂直于斜面。',
+      '弹簧只能推或拉，先假设它垂直斜面向上拉。',
+      '沿斜面方向：摩擦力 f 必须平衡重力的下滑分量 12 N。',
+      '校验最大静摩擦：f_max = 0.5×(16−F)，解得 F<8 N 才可能——与假设矛盾。',
+      '所以弹簧是压着物块，F≥8 N，选项 D 正确。',
+    ],
+    answer:'**受力分解**：重力 20 N，沿斜面分量 12 N，垂直分量 16 N。\n\n**几何关系**：弹簧与竖直夹角 37° ⇒ 弹簧垂直于斜面。\n\n**判断弹簧性质**：\n· 若为拉力，垂直方向 N = 16 − F，最大静摩擦 0.5(16−F) 必须 ≥12 ⇒ F ≤ -8，不可能。\n· 故弹簧压缩，N = 16 + F，0.5(16+F) ≥ 12 ⇒ **F ≥ 8 N**。\n\n**结论**：A 错（4 个力）、B 错（不一定等于 8 N）、D 正确。',
+    level:{name:'斜面弹簧平衡',
+      terrain:[{a:{x:0,y:560},b:{x:960,y:560}},{a:{x:180,y:200},b:{x:820,y:520}}],
+      props:[{type:'wall',a:{x:150,y:140},b:{x:150,y:330}},{type:'spring',a:{x:150,y:250},b:{x:400,y:430}}],
+      start:{x:300,y:300},goal:{x:900,y:500,r:28}},
+  },
+  {
+    id:'circuit', keys:['电路','电池','开关','导线','闸门','电流','闭合'],
+    title:'闭合回路开闸',
+    reasoning:[
+      '题目问的是闸门为什么能打开。',
+      '闸门里是电磁铁，属于负载，必须有电流才会产生磁力。',
+      '电流需要闭合回路：正极→导线→负载→导线→负极，断一处就没电。',
+      '开关串在回路里，闭合才通路。',
+    ],
+    answer:'**闭合回路**是电流持续流动的前提。\n\n· 电池提供电动势\n· 导线把两端连通\n· 开关闭合才成环\n· 闸门的电磁铁通电后吸合衔铁，门打开\n\n任一处断开：I = 0，门保持关闭。',
+    level:{name:'通电闸门',friction:.05,
+      terrain:[{a:{x:0,y:430},b:{x:300,y:520}},{a:{x:300,y:520},b:{x:952,y:520}},{a:{x:952,y:380},b:{x:952,y:520}}],
+      props:[{type:'door',a:{x:520,y:360},b:{x:520,y:520}},
+             {type:'battery',a:{x:150,y:470},b:{x:230,y:470},volt:9},
+             {type:'switch',a:{x:255,y:470},b:{x:320,y:470},closed:true},
+             {type:'wire',a:{x:230,y:470},b:{x:255,y:470}},
+             {type:'wire',a:{x:320,y:470},b:{x:520,y:360}},
+             {type:'wire',a:{x:520,y:520},b:{x:150,y:470}}],
+      start:{x:60,y:400},goal:{x:900,y:470,r:28}},
+  },
+];
+function aiPickCase(text,hasImage){
+  const t=String(text||'');
+  let best=null,score=0;
+  for(const c of DEMO_CASES){
+    const s=c.keys.reduce((n,k)=>n+(t.includes(k)?1:0),0);
+    if(s>score){score=s;best=c;}
+  }
+  return best||(hasImage?DEMO_CASES[1]:DEMO_CASES[0]);
+}
+const aiSleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+
 async function aiSend(){
   if(AI.busy)return;
   const input=$('aiInput');if(!input)return;
@@ -2747,6 +2844,7 @@ async function aiSend(){
   const t0=Date.now();
   const tick=setInterval(()=>{wait.textContent='思考中… '+Math.round((Date.now()-t0)/1000)+'s';},1000);
   const img=AI.image;aiClearImage();          /* 图片立刻释放，不等结果 */
+  if(!AI_LIVE){return aiSendDemo(text,img,box,wait);}
   /* 视觉模型没有 reasoning 流，就先不建 Thought Line，免得只剩一个空的折叠头 */
   let tl=null;
   let serverLevel=null,serverEmpty=false;

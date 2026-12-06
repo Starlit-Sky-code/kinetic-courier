@@ -766,6 +766,29 @@ test('AI 建模：从回答里抠出 JSON 并画到画布上', () => {
   return `${lv.name} · 地形 ${lv.terrain.length} · 器件 ${a3.state.parts.length}`;
 });
 
+test('AI 预设：关键词选到对应例题', () => {
+  const a3 = loadApp();
+  ok(a3.eval("aiPickCase('物块沿斜面下滑，倾角 37', false).id") === 'incline', '斜面题没选对');
+  ok(a3.eval("aiPickCase('弹簧系在墙上，物块静止', false).id") === 'spring', '弹簧题没选对');
+  ok(a3.eval("aiPickCase('电池 开关 闭合回路 闸门', false).id") === 'circuit', '电路题没选对');
+  ok(a3.eval("aiPickCase('随便问点什么', true).id") === 'spring', '没命中时按有图兜底');
+  return '3 类 + 兜底';
+});
+
+test('AI 预设：每个例题的关卡都能建起来', () => {
+  const a3 = loadApp();
+  a3.eval('learnEnter()');
+  for (const i of [0, 1, 2]) {
+    const name = a3.eval(`DEMO_CASES[${i}].level.name`);
+    const okBuild = a3.eval(`aiBuildLevel(DEMO_CASES[${i}].level)`);
+    if (!okBuild) return `第 ${i + 1} 个例题建模失败`;
+    const lv = a3.currentLevel();
+    ok(lv.name === name, `第 ${i + 1} 个例题关卡名不对`);
+    ok((lv.terrain || []).length >= 1, `第 ${i + 1} 个例题没有地形`);
+  }
+  return '3 个例题全部可建';
+});
+
 console.log('\n\x1b[1m== 性能基准 ==\x1b[0m');
 
 test('物理吞吐：复杂场景每秒物理步数', () => {
