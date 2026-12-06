@@ -917,6 +917,58 @@ test('物体统一：给方块换材质，它就和圆形一样吃电场', () =>
   return `带电方块 ${charged.toFixed(0)}px / 中性方块 ${neutral.toFixed(1)}px`;
 });
 
+test('传送带能带走方块：摩擦越大，跟得越紧', () => {
+  const a3 = loadApp();
+  const mk = (mu) => {
+    a3.state.allLevels = [{
+      name: 'belt', budget: 9999, refCost: 999,
+      defaultBall: { material: 'plastic', size: 'medium' },
+      start: { x: 60, y: 100 }, goal: { x: 950, y: 100, r: 5 },
+      terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],
+      bodies: [{ x: 300, y: 490, w: 44, h: 44, mu }],
+    }];
+    a3.state.li = 0; a3.state.learnOn = false; a3.state.devMode = false;
+    /* 传送带和地面画在同一条线上：最容易踩到的坑 */
+    a3.state.parts = [{ type: 'belt', a: { x: 150, y: 520 }, b: { x: 850, y: 520 }, speed: 400, cost: 30, cd: 0 }];
+    a3.eval('resetBall()');
+    a3.state.mode = 'run';
+    const b = a3.state.bodies[0], x0 = b.x;
+    for (let i = 0; i < 240; i++) a3.eval('physicsStep(1/240)');
+    return { dx: b.x - x0, vx: b.vx };
+  };
+  const slip = mk(0.05), mid = mk(0.3), grip = mk(1.0);
+  ok(grip.dx > 100, `摩擦大也没被带走：只挪了 ${grip.dx.toFixed(0)}px`);
+  ok(grip.vx > 380, `摩擦大没跟上带速：v=${grip.vx.toFixed(0)}`);
+  ok(slip.dx >= 0 && slip.dx < grip.dx - 50, `小摩擦应该打滑：${slip.dx.toFixed(0)} vs ${grip.dx.toFixed(0)}`);
+  ok(mid.dx > slip.dx, '摩擦越大走得越远');
+  return `μ0.05→${slip.dx.toFixed(0)}px μ0.3→${mid.dx.toFixed(0)}px μ1.0→${grip.dx.toFixed(0)}px`;
+});
+
+test('方块在平地上减速 = μg，不按角点翻倍', () => {
+  const a3 = loadApp();
+  a3.state.allLevels = [{
+    name: 'fric', budget: 9999, refCost: 999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 60, y: 100 }, goal: { x: 950, y: 100, r: 5 },
+    terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],
+    bodies: [{ x: 200, y: 490, w: 44, h: 44, mu: 0.5 }],
+  }];
+  a3.state.li = 0; a3.state.learnOn = false; a3.state.devMode = false;
+  a3.state.parts = [];
+  a3.eval('resetBall()');
+  const b = a3.state.bodies[0];
+  a3.state.mode = 'run';
+  for (let i = 0; i < 30; i++) a3.eval('physicsStep(1/240)');   /* 先落稳 */
+  b.vx = 300; b.vy = 0;
+  const x0 = b.x;
+  for (let i = 0; i < 240; i++) a3.eval('physicsStep(1/240)');
+  /* 单次摩擦：a = μg = 750 → 0.4s 停下，滑行 300²/(2·750) = 60px */
+  const dx = b.x - x0;
+  ok(dx > 45 && dx < 75, `滑行距离 ${dx.toFixed(1)}px，期望 ~60（翻倍摩擦会只有 ~30）`);
+  ok(Math.abs(b.vx) < 5, `1 秒后应该停住，v=${b.vx.toFixed(1)}`);
+  return `μ0.5 滑行 ${dx.toFixed(0)}px`;
+});
+
 test('方块之间会碰撞，且能叠着站住', () => {
   const a3 = loadApp();
   a3.state.allLevels = [{

@@ -132,6 +132,24 @@ inject = """
       refreshBodyList();refreshProps();
       state.mode='run';state.running=false;syncUI();render();
     }
+    if(scene==='belt'){
+      /* 传送带和地面同一条线：拖动摩擦不同，被带走的速度也不同 */
+      const lv=currentLevel();
+      lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
+      lv.start={x:60,y:120};lv.goal={x:930,y:120,r:28};
+      lv.bodies=[
+        {shape:'box',x:180,y:498,w:44,h:44,mu:0.9},
+        {shape:'box',x:400,y:498,w:44,h:44,mu:0.1},
+        {shape:'circle',x:640,y:506,size:'medium',material:'metal'}
+      ];
+      state.parts=[{type:'belt',a:{x:120,y:520},b:{x:880,y:520},speed:400,cost:30,cd:0}];
+      resetBall();
+      state.settings.autoPause=false;
+      state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
+      let tb=1;for(let i=0;i<80;i++){tb+=1000/60;loop(tb);}
+      state.running=false;refreshBodyList();
+      state.selBody=state.bodies[0];refreshProps();syncUI();render();
+    }
     if(scene==='charged'){
       /* 同一套机制：方形和圆形都吃电场，材质决定谁动谁不动 */
       const lv=currentLevel();

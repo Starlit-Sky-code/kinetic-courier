@@ -288,6 +288,8 @@
 
 <!-- 开始菜单 -->
 <div class="start-menu" id="startMenu">
+  <!-- 菜单背景：打开时把画面缩到 1/4 模糊一次贴上来，替代全屏 backdrop-filter（那玩意儿每帧都在重算，卡） -->
+  <canvas id="menuBg" class="menu-bg" aria-hidden="true"></canvas>
   <div class="sm-card">
     <div class="sm-hero">
       <canvas id="smCv" width="1040" height="280"></canvas>

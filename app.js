@@ -615,31 +615,54 @@ function segSignedAt(p,s){
   const px=s.a.x+dx*t,py=s.a.y+dy*t;
   return {sd:(p.x-px)*nx+(p.y-py)*ny,nx,ny};
 }
+/* 接触记录：这一步每个物体最后碰到的那个面（法线 + 表面切向速度）。
+   摩擦在所有角点处理完之后统一施加一次——按角点各加一次会变成 2~4 倍的 μg。 */
+function bodyContact(b,gnx,gny,svx,svy){
+  b.gnx=gnx;b.gny=gny;b.svx=svx||0;b.svy=svy||0;b.onGround=true;b.touching=(b.touching||0)+1;
+}
 function collideBodySeg(b,s,dt){
-  const mu=(b.mu==null?0.35:b.mu);
   const center=segSignedAt(b,s);
   if(!center)return;                       /* 方块中心不在线段跨度内 */
   const cs=boxCorners(b);
+  const cdir=center.sd>0?-1:1;             /* 从表面指向物体那一侧（用中心定，稳定） */
   for(let i=0;i<4;i++){
     const c=cs[i];
     const r=segSignedAt(c,s);
     if(!r)continue;
-    /* 和中心不在同一侧 = 这个角已经穿到另一边了 */
-    if((r.sd>=0)===(center.sd>=0))continue;
     const pen=Math.abs(r.sd);
+    const sameSide=(r.sd>=0)===(center.sd>=0);
+    const gnx=-r.nx*cdir,gny=-r.ny*cdir;
+    let svx=0,svy=0;
+    if(s.type==='belt'&&s.ref){
+      const dx=s.b.x-s.a.x,dy=s.b.y-s.a.y,dl=Math.hypot(dx,dy)||1;
+      svx=dx/dl*(s.speed||0);svy=dy/dl*(s.speed||0);   /* 表面速度是矢量，切向分量由各自基去投影 */
+    }
+    if(sameSide){
+      /* 同侧但贴得很近（≤2px）：算"贴着"。只记接触面，不做位置修正。
+         传送带常常和地面画在同一条线上，没有这一条物体会一直踩在地面上、永远吃不到带速。 */
+      if(pen>2)continue;
+      bodyContact(b,gnx,gny,svx,svy);
+      continue;
+    }
     if(pen>14)continue;                    /* 太深：不是这一步穿进去的 */
     b.x-=r.nx*r.sd;b.y-=r.ny*r.sd;         /* 沿法线推回表面，sd 符号自动定方向 */
     const vn=b.vx*r.nx+b.vy*r.ny;
-    const cdir=r.sd>0?1:-1;
     if(vn*cdir>0){b.vx-=vn*r.nx;b.vy-=vn*r.ny;}   /* 只取消"往里钻"的那部分速度 */
-    const tx=-r.ny,ty=r.nx,vt=b.vx*tx+b.vy*ty;
-    const aFric=mu*G*dt;
-    const nvt=Math.abs(vt)<=aFric?0:vt-Math.sign(vt)*aFric;
-    b.vx+=(nvt-vt)*tx;b.vy+=(nvt-vt)*ty;
-    /* 记下"把方块推向外部"的法线，供受力分析算支撑面倾角和 N */
-    b.gnx=-r.nx*cdir;b.gny=-r.ny*cdir;
-    b.onGround=true;b.touching=(b.touching||0)+1;
+    bodyContact(b,gnx,gny,svx,svy);
   }
+}
+/* 单个物体、单次摩擦：把切向速度往"表面速度"拉，最多 μg·dt。
+   平地/斜面表面速度为 0（就是普通摩擦）；传送带表面速度是带速，所以物体会被带走。 */
+function applyBodyFriction(b,dt){
+  if(!b.onGround||(!b.gnx&&!b.gny))return;
+  const mu=(b.mu==null?BODY_DEFAULT.mu:b.mu);
+  const tx=-b.gny,ty=b.gnx;                 /* 切向 */
+  const vt=b.vx*tx+b.vy*ty;
+  const svt=(b.svx||0)*tx+(b.svy||0)*ty;
+  const aFric=mu*G*dt;
+  const rel=vt-svt;
+  const nvt=Math.abs(rel)<=aFric?svt:vt-Math.sign(rel)*aFric;
+  b.vx+=(nvt-vt)*tx;b.vy+=(nvt-vt)*ty;
 }
 /* 支撑面探测：不依赖碰撞求解器"这一帧有没有接触"（它会一步接触一步悬空地抖），
    而是几何地找"贴着脚下"的那条线段，返回向外法线。 */
@@ -703,19 +726,26 @@ function bodyStatics(b,segs){
   const fmax=mu*N;
   const m=bodyMass(b);
   const vt=b.vx*tx+b.vy*ty;                    /* 切向速度 */
+  const svt=(b.svx||0)*tx+(b.svy||0)*ty;       /* 表面速度在同一组切向基上的分量 */
+  const rel=vt-svt;                            /* 真正决定摩擦的是"相对表面"的速度 */
   let f=0,a=0;
-  if(Math.abs(vt)>6){                          /* 已经在滑：动摩擦，方向与速度相反 */
-    f=fmax;a=(gt-Math.sign(vt)*fmax)/m;
-  }else if(Math.abs(gt)<=fmax){                /* 静摩擦顶得住：不动 */
+  if(Math.abs(rel)>6){                         /* 相对滑动：动摩擦，方向与相对速度相反 */
+    f=fmax;a=(gt-Math.sign(rel)*fmax)/m;
+  }else if(Math.abs(gt)<=fmax){                /* 静摩擦顶得住：相对静止 */
     f=Math.abs(gt);a=0;
   }else{                                       /* 超过最大静摩擦：开始下滑 */
     f=fmax;a=(gt-Math.sign(gt)*fmax)/m;
   }
-  return {air:false,mg:mg,N:N,f:f,a:Math.abs(a),net:Math.abs(a),theta:theta,tanT:tanT,mu:mu,vt:vt,slide:Math.abs(a)>1,tx:tx,ty:ty,gt:gt,nx:nx,ny:ny};
+  return {air:false,mg:mg,N:N,f:f,a:Math.abs(a),net:Math.abs(a),theta:theta,tanT:tanT,mu:mu,vt:vt,svt:svt,slide:Math.abs(a)>1,tx:tx,ty:ty,gt:gt,nx:nx,ny:ny};
 }
 /* 每个方块的一句策略 */
 function bodyAdvice(b,st){
   const mu=st.mu;
+  if(!st.air&&Math.abs(st.svt||0)>1){
+    const rel=(st.vt||0)-(st.svt||0);
+    if(Math.abs(rel)<6)return `被传送带带着走：带速 ${st.svt.toFixed(0)}，物体和带面相对静止，摩擦力为 0。<br>想让它在带上打滑，把 μ 调小。`;
+    return `在传送带上打滑：带速 ${st.svt.toFixed(0)}，物体 ${st.vt.toFixed(0)}，相对速度 ${rel.toFixed(0)}，动摩擦 f=${st.f.toFixed(0)} 正把它往带速上拽。`;
+  }
   if(st.circle)return '圆形物体：N / f 来自这一步的接触冲量；滚动时摩擦做功，停下靠的是地面摩擦与形变损耗。';
   if(st.air)return '悬空：没有支撑面，只受重力，a = g = '+G+'，做抛体运动。';
   if(st.slide&&st.tanT<=1e-3)return `水平面上滑行：没有下滑力，静摩擦用不上，动摩擦 f=μN=${st.f.toFixed(0)} 让它减速，|a| = μg = ${st.a.toFixed(0)}。`;
@@ -729,7 +759,7 @@ function stepBodies(dt,segs){
   /* 1) 每个物体都算力（电磁/风/引力）→ 加重力 → 积分。圆形和方形走同一条路 */
   for(let i=0;i<list.length;i++){
     const b=list[i];
-    b.onGround=false;b.gnx=0;b.gny=0;b.touching=0;
+    b.onGround=false;b.gnx=0;b.gny=0;b.svx=0;b.svy=0;b.touching=0;
     applyForces(b,dt);
     b.vy+=G*dt;
     const sp=Math.hypot(b.vx,b.vy);
@@ -740,7 +770,10 @@ function stepBodies(dt,segs){
   for(let i=0;i<list.length;i++){
     const b=list[i];
     if(bodyShape(b)==='circle'){for(let j=0;j<segs.length;j++)collide(b,segs[j],dt);}
-    else{for(let j=0;j<segs.length;j++)collideBodySeg(b,segs[j],dt);}
+    else{
+      for(let j=0;j<segs.length;j++)collideBodySeg(b,segs[j],dt);
+      applyBodyFriction(b,dt);              /* 摩擦只算一次，避免按角点翻倍 */
+    }
     if(b.onGround)b.vx*=0.999;
     if(b.y>H+200){b.vx=0;b.vy=0;b.y=H+200;}
   }
@@ -1996,7 +2029,7 @@ function loop(t){
      背后的画布保留上一帧，被 CSS 的 backdrop-filter 糊住，看起来没区别，
      但省掉整张 960×600 的场景重绘，也不会每帧触发一次背景模糊。 */
   if(state.mode==='run'&&state.running){stepSimulation(dt);updateStatusText();}
-  else updateCircuit(dt);
+  else if(!state.menuOpen)updateCircuit(dt);    /* 菜单开着就别做电路/DOM 的活了 */
   if(state.menuOpen){drawMenuHero(t);return;}   /* 菜单盖住了：只画小动画，场景不重绘 */
   render();
   if(state.mode==='run')updateDetailPanel();
@@ -3368,9 +3401,26 @@ pwHead.addEventListener('pointercancel',()=>{PW.drag=null;});
 $('pwClose').addEventListener('click',closePreview);
 
 /* ============ 开始菜单 ============ */
+/* 把当前画面做成一张小尺寸模糊图当菜单背景：
+   只用一次 drawImage，之后完全静态，避免全屏 backdrop-filter 每帧重算 */
+function menuSnapshot(){
+  const bg=$('menuBg');if(!bg)return;
+  const w=320,h=200;
+  if(bg.width!==w){bg.width=w;bg.height=h;}
+  const g=bg.getContext&&bg.getContext('2d');if(!g)return;
+  try{
+    g.setTransform(1,0,0,1,0,0);
+    g.clearRect(0,0,w,h);
+    g.filter='blur(2.5px)';
+    g.drawImage(cv,0,0,w,h);
+    g.filter='none';
+  }catch(e){}
+}
 function openStartMenu(){
   if(state.mode==='run'&&state.running){state.running=false;syncUI();}
   try{render();}catch(e){}      /* 先拍一帧，菜单半透明底下不会是一片空白 */
+  menuSnapshot();
+  try{menuStatic();menuBallSprite();}catch(e){}   /* 预渲染静态层，别把首次绘制塞进开场动画里 */
   state.menuOpen=true;_smTrail.length=0;
   $('startMenu').classList.add('show');
 }
