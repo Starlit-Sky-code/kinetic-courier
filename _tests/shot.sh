@@ -44,9 +44,9 @@ inject = """
       const lv=currentLevel();
       lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
       lv.start={x:560,y:300};lv.goal={x:900,y:120,r:28};
-      state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
+      state.parts=[];resetBall();state.bodies[0].material='plastic';updateBallPhysics();resetBall();
       if(scene==='forces'){
-        state.ball.material='ferro';updateBallPhysics();
+        state.bodies[0].material='ferro';updateBallPhysics();
         state.parts.push({type:'magnet',a:{x:300,y:360},b:{x:380,y:360},cost:60,cd:0,magK:2e7});
         state.parts.push({type:'gravity',a:{x:700,y:300},b:{x:720,y:300},cost:40,cd:0,gravK:20000});
         state.parts.push({type:'fan',a:{x:360,y:500},b:{x:520,y:500},cost:40,cd:0,fanPower:2600});
@@ -60,8 +60,8 @@ inject = """
       const lv=currentLevel();
       lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
       lv.start={x:150,y:150};lv.goal={x:900,y:120,r:28};
-      state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
-      state.ball.vx=430;state.ball.vy=-200;
+      state.parts=[];resetBall();state.bodies[0].material='plastic';updateBallPhysics();resetBall();
+      state.bodies[0].vx=430;state.bodies[0].vy=-200;
       runFrames(0.55);
       render();
     }
@@ -101,7 +101,7 @@ inject = """
       const lv=currentLevel();
       lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
       lv.start={x:420,y:260};lv.goal={x:900,y:120,r:28};
-      state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
+      state.parts=[];resetBall();state.bodies[0].material='plastic';updateBallPhysics();resetBall();
       state.settings.autoPause=true;
       state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
       let t=1;for(let i=0;i<60*5;i++){t+=1000/60;loop(t);}
@@ -125,7 +125,7 @@ inject = """
         {x:470,y:300,w:60,h:60,mu:0.2},
         {x:690,y:340,w:44,h:44,mu:0.9}
       ];
-      state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
+      state.parts=[];resetBall();state.bodies[0].material='plastic';updateBallPhysics();resetBall();
       state.settings.autoPause=false;
       runFrames(1.0);
       state.selBody=state.bodies[1];
@@ -195,8 +195,8 @@ inject = """
         {x:470,y:490,w:44,h:44,mu:0.35},
         {x:620,y:470,w:60,h:60,mu:0.5}
       ];
-      state.parts=[];state.ball.material='metal';updateBallPhysics();resetBall();
-      state.ball.vx=560;
+      state.parts=[];resetBall();state.bodies[0].material='metal';updateBallPhysics();resetBall();
+      state.bodies[0].vx=560;
       state.settings.autoPause=false;
       state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
       let tp=1;for(let i=0;i<78;i++){tp+=1000/60;loop(tp);}
@@ -210,7 +210,7 @@ inject = """
       lv.start={x:60,y:120};lv.goal={x:920,y:470,r:28};
       const put=(x,mu)=>{const sy=220+x*300/800;return {x:x+20*Math.sin(th),y:sy-20*Math.cos(th),w:40,h:40,angle:th,mu};};
       lv.bodies=[put(220,0.9),put(420,0.45),put(620,0.05)];
-      state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
+      state.parts=[];resetBall();state.bodies[0].material='plastic';updateBallPhysics();resetBall();
       state.settings.autoPause=false;
       state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
       let tt2=1;for(let i=0;i<26;i++){tt2+=1000/60;loop(tt2);}

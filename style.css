@@ -79,6 +79,8 @@ body{background:var(--bg);color:var(--text);font-family:var(--f-sans);font-size:
 .app.chart-open .stage-wrap{--stage-h:clamp(280px, calc(100vh - var(--chrome-h) - var(--chart-h)), 760px)}
 .stage{position:relative;width:100%;max-width:var(--stage-w);padding:8px;background:var(--bg);box-shadow:var(--sh-im);border-radius:var(--r-lg)}
 canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:var(--r-md);touch-action:none;cursor:crosshair;background:var(--bg-canvas)}
+/* 画布单独成层：它每帧重绘时不会连带重画舞台的大阴影 */
+#cv{transform:translateZ(0)}
 
 /* 悬浮属性面板（不遮挡视野） */
 .prop-panel{position:absolute;top:20px;left:20px;width:260px;padding:12px;background:rgba(232,236,243,.95);backdrop-filter:blur(6px);border-radius:var(--r-md);box-shadow:var(--sh-rl);display:none;z-index:15;flex-direction:column;gap:10px;pointer-events:auto;}
@@ -326,7 +328,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
 
 /* 演示屏 */
 .sm-hero{position:relative;margin-bottom:14px;border-radius:18px;overflow:hidden;background:var(--bg-canvas);box-shadow:var(--sh-im)}
-.sm-hero canvas{display:block;width:100%;height:auto;aspect-ratio:520/140}
+.sm-hero canvas{display:block;width:100%;height:auto;aspect-ratio:520/140;transform:translateZ(0)}
 .sm-hero-tag{position:absolute;right:10px;top:9px;font-size:9.5px;font-weight:700;letter-spacing:1px;color:rgba(110,123,142,.75);background:rgba(232,236,243,.72);padding:2px 7px;border-radius:20px}
 
 /* 品牌 */

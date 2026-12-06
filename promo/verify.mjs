@@ -114,7 +114,7 @@ async function main() {
   await sleep(1200);
   const total = await cdp.evalx('TOTAL');
   console.log(C.b('\n== 规格 ==') + `  ${total} 幕 / 单文件 ${Math.round(statSync(PAGE).size / 1024)}KB`);
-  line(total === 15, '幕数 = 15', String(total));
+  line(total === 11, '幕数 = 11', String(total));
 
   console.log(C.b('\n== 逐幕渲染 =='));
   const sizes = [];
@@ -169,11 +169,21 @@ async function main() {
   steps.push(['空格', await cdp.evalx('step'), 2]);
   await cdp.key('ArrowRight', 'ArrowRight', 39);
   steps.push(['→', await cdp.evalx('step'), 3]);
+  await cdp.key('ArrowDown', 'ArrowDown', 40);
+  steps.push(['↓', await cdp.evalx('step'), 4]);
+  await cdp.key('ArrowUp', 'ArrowUp', 38);
+  steps.push(['↑', await cdp.evalx('step'), 3]);
   await cdp.key('ArrowLeft', 'ArrowLeft', 37);
   steps.push(['←', await cdp.evalx('step'), 2]);
   await cdp.key('r', 'KeyR', 82);
   steps.push(['R 重播', await cdp.evalx('step'), 0]);
   for (const [name, got, exp] of steps) line(got === exp, name, `第 ${exp} 幕（实际 ${got}）`);
+
+  console.log(C.b('\n== 现场演示 =='));
+  await cdp.send('Page.navigate', { url: `${url}?step=7&freeze=1` });
+  await sleep(1600);
+  const dm = await cdp.evalx(`(()=>{const a=document.querySelector('.scene.active .dm-btn');return a?{href:a.getAttribute('href'),text:a.textContent.trim()}:'没有演示按钮';})()`);
+  line(!!dm && dm.href === 'index.html', '第 8 幕有「打开力学快递」按钮', dm ? `${dm.text} → ${dm.href}` : '');
 
   console.log(C.b('\n== 收尾跳转 =='));
   await cdp.send('Page.navigate', { url: `${url}?step=${total - 1}&freeze=0` });
