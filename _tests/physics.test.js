@@ -791,6 +791,53 @@ test('AI 预设：每个例题的关卡都能建起来', () => {
   return '4 个例题全部可建';
 });
 
+test('方块：摩擦系数决定滑不滑得动', () => {
+  const run = (mu) => {
+    const th = 30 * Math.PI / 180;
+    const lv = {
+      name: 'box', budget: 9999, refCost: 9999,
+      defaultBall: { material: 'plastic', size: 'medium' },
+      start: { x: 60, y: 100 }, goal: { x: 950, y: 950, r: 5 },
+      terrain: [{ a: { x: 0, y: 200 }, b: { x: 900, y: 600 } }],
+      bodies: [{ x: 300, y: 150, w: 40, h: 40, angle: th, mu }],
+    };
+    const a3 = loadApp();
+    a3.state.allLevels = [lv]; a3.state.li = 0; a3.state.learnOn = false;
+    a3.state.parts = []; a3.state.devMode = true;
+    a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
+    const b0 = { x: a3.state.bodies[0].x, y: a3.state.bodies[0].y };
+    a3.state.mode = 'run';
+    for (let i = 0; i < 720; i++) a3.eval('physicsStep(1/240)');
+    const b = a3.state.bodies[0];
+    return { moved: Math.hypot(b.x - b0.x, b.y - b0.y), v: Math.hypot(b.vx, b.vy) };
+  };
+  const stick = run(0.8);     /* tan30≈0.58 < 0.8 → 应该停住 */
+  const slide = run(0.1);     /* 0.1 → 应该滑下去 */
+  ok(stick.v < 5 && stick.moved < 400, `摩擦大时没停住 moved=${stick.moved.toFixed(0)} v=${stick.v.toFixed(1)}`);
+  ok(slide.moved > stick.moved + 100, `摩擦小时没滑开 moved=${slide.moved.toFixed(0)} vs ${stick.moved.toFixed(0)}`);
+  return `μ=0.8 位移 ${stick.moved.toFixed(0)} / μ=0.1 位移 ${slide.moved.toFixed(0)}`;
+});
+
+test('方块：可以放多个，各自摩擦系数独立', () => {
+  const a3 = loadApp();
+  a3.state.allLevels = [{
+    name: 'multi', budget: 9999, refCost: 9999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 60, y: 100 }, goal: { x: 950, y: 950, r: 5 },
+    terrain: [{ a: { x: 0, y: 560 }, b: { x: 960, y: 560 } }],
+    bodies: [
+      { x: 200, y: 520, w: 40, h: 40, mu: 0.9 },
+      { x: 400, y: 520, w: 60, h: 30, mu: 0.1 },
+      { x: 600, y: 520, w: 30, h: 30, mu: 0.5 },
+    ],
+  }];
+  a3.state.li = 0; a3.state.learnOn = false; a3.state.parts = []; a3.state.devMode = true;
+  a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
+  ok(a3.state.bodies.length === 3, `方块数量不对 ${a3.state.bodies.length}`);
+  ok(a3.state.bodies[1].mu === 0.1 && a3.state.bodies[2].w === 30, '每个方块的尺寸/摩擦没独立保存');
+  return '3 个方块，参数各自独立';
+});
+
 console.log('\n\x1b[1m== 性能基准 ==\x1b[0m');
 
 test('物理吞吐：复杂场景每秒物理步数', () => {

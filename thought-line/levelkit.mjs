@@ -76,6 +76,17 @@ export function repair(raw) {
 
   if (!lv.start) lv.start = { x: 60, y: 120 };
   if (!lv.goal) lv.goal = { x: 900, y: 520, r: 28 };
+  /* 方块：夹尺寸/摩擦，太靠下就抬到地表以上 */
+  lv.bodies = (lv.bodies || []).map((b) => {
+    const box = {
+      x: clamp(Number(b.x) || 0, 0, W), y: clamp(Number(b.y) || 0, 0, H),
+      w: clamp(Number(b.w) || 36, 16, 160), h: clamp(Number(b.h) || 36, 16, 160),
+      angle: Number(b.angle) || 0, mu: clamp(Number(b.mu) || 0.35, 0, 1),
+    };
+    const top = surfaceY(lv, box.x);
+    if (top !== null && box.y + box.h / 2 > top) box.y = Math.max(box.h / 2, top - box.h / 2 - 4);
+    return box;
+  });
   lv.start = pt(lv.start);
   const sTop = surfaceY(lv, lv.start.x);
   if (sTop !== null && (lv.start.y > sTop - 16 || lv.start.y < sTop - 360)) lv.start.y = Math.max(40, sTop - 70);

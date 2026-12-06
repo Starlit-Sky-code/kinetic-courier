@@ -149,7 +149,7 @@ const BUILTIN_LEVELS=[
 const state={li:3,mode:'edit',running:false,devMode:false,parts:[],undoStack:[],redoStack:[],selected:null,dragHandle:null,dragPart:null,drawing:null,pendingTerrain:null,editMode:'place',tool:'ramp',elapsed:0,acc:0,lastT:0,
   stillT:0,stillPaused:false,chartKey:null,hist:null,menuOpen:false,solutionPlay:false,
   settings:{springK:1300,beltSpeed:400,fanPower:2500,magK:MAG_K_BASE,efield:4000,gravK:8000,boostPower:1500,timeScale:1,showForces:true,showTrail:true,showField:true,showRef:true,autoPause:true},
-  customLevels:[],allLevels:[],bestMap:{},ball:{material:'positive',size:'medium',r:14,mass:1,charge:1,mag:0,bounce:.3,x:0,y:0,vx:0,vy:0,trail:[],contacts:[],emForces:[]}};
+  customLevels:[],allLevels:[],bestMap:{},ball:{material:'positive',size:'medium',r:14,mass:1,charge:1,mag:0,bounce:.3,x:0,y:0,vx:0,vy:0,trail:[],contacts:[],emForces:[]},bodies:[]};
 
 /* ============ Canvas ============ */
 const $=id=>document.getElementById(id);
@@ -200,7 +200,8 @@ function loadLevel(i){
   updateBallPhysics();resetBall();hideModal();refreshBallTab();refreshEMStatus();refreshProps();refreshLevelList();syncUI();updateUndoRedo();
 }
 function newHist(){return{t:[],x:[],y:[],v:[],ek:[],n:[],fe:[],fm:[],fg:[],f:[]};}
-function resetBall(){const lv=currentLevel();state.ball.x=lv.start.x;state.ball.y=lv.start.y;state.ball.vx=0;state.ball.vy=0;state.ball.trail=[];state.ball.contacts=[];state.ball.emForces=[];
+function resetBall(){const lv=currentLevel();
+  state.bodies=(lv.bodies||[]).map(function(b){return Object.assign({w:36,h:36,mu:0.35,angle:0},b,{vx:0,vy:0,onGround:false});});state.ball.x=lv.start.x;state.ball.y=lv.start.y;state.ball.vx=0;state.ball.vy=0;state.ball.trail=[];state.ball.contacts=[];state.ball.emForces=[];
   state.ball.stabbed=false;
   state.stillT=0;state.stillPaused=false;state.hist=newHist();resetMovingParts();}
 function startRun(){if(!state.devMode&&totalCost()>currentLevel().budget)return;resetBall();state.elapsed=0;state.acc=0;state.mode='run';state.running=true;state.stillT=0;state.stillPaused=false;state.solutionPlay=false;syncUI();}
@@ -489,6 +490,87 @@ function applyForces(ball,dt){
   ball.inEField=inEField;
 }
 
+/* ============ 方块刚体 ============
+   简化模型：方块只平移、不翻转（没有角动量）。碰撞按四个角点对线段做，
+   每个角点独立做位置修正 + 法向冲量 + 该方块自己的摩擦。
+   这样"物块在斜面上是否下滑"完全由 tanθ 与 μ 决定，和课本一致。 */
+function boxCorners(b){
+  const hw=b.w/2,hh=b.h/2,a=b.angle||0,ca=Math.cos(a),sa=Math.sin(a);
+  return [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(function(p){
+    return {x:b.x+p[0]*ca-p[1]*sa,y:b.y+p[0]*sa+p[1]*ca};
+  });
+}
+function segSignedAt(p,s){
+  const dx=s.b.x-s.a.x,dy=s.b.y-s.a.y,L2=dx*dx+dy*dy;if(L2<1e-6)return null;
+  const t=((p.x-s.a.x)*dx+(p.y-s.a.y)*dy)/L2;
+  if(t<0||t>1)return null;
+  const L=Math.sqrt(L2),nx=-dy/L,ny=dx/L;
+  const px=s.a.x+dx*t,py=s.a.y+dy*t;
+  return {sd:(p.x-px)*nx+(p.y-py)*ny,nx,ny};
+}
+function collideBodySeg(b,s,dt){
+  const mu=(b.mu==null?0.35:b.mu);
+  const center=segSignedAt(b,s);
+  if(!center)return;                       /* 方块中心不在线段跨度内 */
+  const cs=boxCorners(b);
+  for(let i=0;i<4;i++){
+    const c=cs[i];
+    const r=segSignedAt(c,s);
+    if(!r)continue;
+    /* 和中心不在同一侧 = 这个角已经穿到另一边了 */
+    if((r.sd>=0)===(center.sd>=0))continue;
+    const pen=Math.abs(r.sd);
+    if(pen>14)continue;                    /* 太深：不是这一步穿进去的 */
+    b.x-=r.nx*r.sd;b.y-=r.ny*r.sd;         /* 沿法线推回表面，sd 符号自动定方向 */
+    const vn=b.vx*r.nx+b.vy*r.ny;
+    const cdir=r.sd>0?1:-1;
+    if(vn*cdir>0){b.vx-=vn*r.nx;b.vy-=vn*r.ny;}   /* 只取消"往里钻"的那部分速度 */
+    const tx=-r.ny,ty=r.nx,vt=b.vx*tx+b.vy*ty;
+    const aFric=mu*G*dt;
+    const nvt=Math.abs(vt)<=aFric?0:vt-Math.sign(vt)*aFric;
+    b.vx+=(nvt-vt)*tx;b.vy+=(nvt-vt)*ty;
+    b.onGround=true;
+  }
+}
+function stepBodies(dt,segs){
+  const list=state.bodies;if(!list||!list.length)return;
+  for(let i=0;i<list.length;i++){
+    const b=list[i];
+    b.onGround=false;
+    b.vy+=G*dt;
+    const sp=Math.hypot(b.vx,b.vy);
+    if(sp>MAX_SPEED){const k=MAX_SPEED/sp;b.vx*=k;b.vy*=k;}
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+  }
+  for(let i=0;i<list.length;i++){
+    const b=list[i];
+    for(let j=0;j<segs.length;j++)collideBodySeg(b,segs[j],dt);
+    if(b.onGround)b.vx*=0.999;
+    if(b.y>H+200){b.vx=0;b.vy=0;b.y=H+200;}
+  }
+}
+/* 小球 vs 方块：球心变换到方块局部坐标，夹到 AABB 上求最近点 */
+function collideBallBody(ball,b){
+  const hw=b.w/2,hh=b.h/2,a=b.angle||0;
+  const ca=Math.cos(-a),sa=Math.sin(-a);
+  const rx=ball.x-b.x,ry=ball.y-b.y;
+  const lx=rx*ca-ry*sa,ly=rx*sa+ry*ca;
+  const cx=clamp(lx,-hw,hw),cy=clamp(ly,-hh,hh);
+  const dx=lx-cx,dy=ly-cy,d2=dx*dx+dy*dy;
+  if(d2>ball.r*ball.r)return;
+  const d=Math.sqrt(d2);
+  let nx,ny;
+  if(d<1e-4){
+    const ox=hw-Math.abs(lx),oy=hh-Math.abs(ly);
+    if(ox<oy){nx=Math.sign(lx)||1;ny=0;}else{nx=0;ny=Math.sign(ly)||1;}
+  }else{nx=dx/d;ny=dy/d;}
+  const wx=nx*Math.cos(a)-ny*Math.sin(a),wy=nx*Math.sin(a)+ny*Math.cos(a);
+  const pen=ball.r-d;
+  ball.x+=wx*pen;ball.y+=wy*pen;
+  const vn=ball.vx*wx+ball.vy*wy;
+  if(vn<0){ball.vx-=vn*wx;ball.vy-=vn*wy;}
+  ball.contacts.push({nx:wx,ny:wy,tx:-wy,ty:wx,N:0,fric:0,vt:0,vn:0,type:'box',mu:(b.mu==null?0.35:b.mu),label:'方块'});
+}
 function physicsStep(dt,segs){
   const ball=state.ball,parts=state.parts;
   ball.contacts.length=0;                 /* 每个子步自己清空，外部 forget 也不会累加 */
@@ -504,6 +586,8 @@ function physicsStep(dt,segs){
     for(let i=0;i<sg._dyn.length;i++){const s=sg._dyn[i];advancePart(s.ref,dt);syncSegBox(s);}
   }
   for(let i=0;i<sg.length;i++)collide(ball,sg[i],dt);
+  stepBodies(dt,sg);
+  if(state.bodies&&state.bodies.length){for(let i=0;i<state.bodies.length;i++)collideBallBody(ball,state.bodies[i]);}
   if(state.settings.showTrail){
     const tr=ball.trail,last=tr[tr.length-1];
     if(!last||dist(last.x,last.y,ball.x,ball.y)>6){tr.push({x:ball.x,y:ball.y,t:state.elapsed});if(tr.length>260)tr.shift();}
@@ -1366,6 +1450,24 @@ function drawEditOverlay(){
 }
 
 /* ============ 主循环 ============ */
+function drawBodies(){
+  const list=state.bodies;if(!list||!list.length)return;
+  for(let i=0;i<list.length;i++){
+    const b=list[i],hw=b.w/2,hh=b.h/2,a=b.angle||0;
+    ctx.save();
+    ctx.translate(b.x,b.y);ctx.rotate(a);
+    ctx.shadowColor='rgba(163,177,198,.75)';ctx.shadowBlur=8;ctx.shadowOffsetY=5;
+    ctx.fillStyle='#8fa8d0';
+    roundRectPath(-hw,-hh,b.w,b.h,4);ctx.fill();
+    ctx.shadowColor='transparent';
+    ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;
+    roundRectPath(-hw+3,-hh+3,b.w-6,b.h-6,3);ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.9)';
+    ctx.font='bold 9px '+bodyFont();ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('μ='+(b.mu==null?0.35:b.mu),0,0);
+    ctx.restore();
+  }
+}
 function render(){
   const now=performance.now();
   const cdt=_circLast?Math.min(.05,(now-_circLast)/1000):0;_circLast=now;
@@ -1375,7 +1477,7 @@ function render(){
   ctx.save();if(sh)ctx.translate(sh.x,sh.y);
   drawGrid();drawTerrain();drawStart();drawGoal();
   for(const p of state.parts)drawPart(p,p===state.selected);
-  drawDrawingPreview();drawBall();drawMagnetForceLines();drawElectricPushArrow();drawForceAnalysis();drawOffscreenHint();drawEditOverlay();
+  drawDrawingPreview();drawBodies();drawBall();drawMagnetForceLines();drawElectricPushArrow();drawForceAnalysis();drawOffscreenHint();drawEditOverlay();
   ctx.restore();
 }
 /* 固定时间步推进：把帧时间累加到 acc，按 DT 逐步模拟。
@@ -2786,7 +2888,8 @@ const DEMO_CASES=[
     ],
     answer:'**受力分析**：\n重力 mg 分解为沿斜面 mg·sinθ 与垂直斜面 mg·cosθ。\n\n**列方程**：\na = g(sinθ − μcosθ)\n\n**代入**（θ=37°，μ=0.5，g=10）：\na = 10×(0.6 − 0.5×0.8) = **2 m/s²**\n\n方向沿斜面向下，物块做匀加速直线运动。',
     level:{name:'斜面下滑',terrain:[{a:{x:0,y:560},b:{x:960,y:560}},{a:{x:160,y:180},b:{x:820,y:520}}],
-      props:[],start:{x:220,y:150},goal:{x:900,y:500,r:28}},
+      props:[],bodies:[{x:520,y:250,w:40,h:40,angle:0.46,mu:0.2}],
+      start:{x:220,y:150},goal:{x:900,y:500,r:28}},
   },
   {
     id:'spring', keys:['弹簧','静止','平衡','墙','系住','系在','拉力','压力','弹力','37'],
@@ -2803,6 +2906,7 @@ const DEMO_CASES=[
     level:{name:'斜面弹簧平衡',
       terrain:[{a:{x:0,y:560},b:{x:960,y:560}},{a:{x:180,y:200},b:{x:820,y:520}}],
       props:[{type:'wall',a:{x:150,y:140},b:{x:150,y:330}},{type:'spring',a:{x:150,y:250},b:{x:400,y:430}}],
+      bodies:[{x:420,y:250,w:44,h:44,angle:0.36,mu:0.5}],
       start:{x:300,y:300},goal:{x:900,y:500,r:28}},
   },
   {
