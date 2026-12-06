@@ -64,6 +64,7 @@ const COMPONENTS={
   rotor:{name:'旋转杆',cat:'mech',mu:.35,e:.15,costDiv:6,baseCost:45,color:'#c06a8a',hi:'#eaa8c2',icon:'<circle cx="12" cy="12" r="2.2"/><path d="M12 3.5v5.5M12 15v5.5M3.5 12H9M15 12h5.5"/>',desc:'绕中心旋转的风车'},
   spike:{name:'尖刺',cat:'mech',mu:.60,e:0,costDiv:10,baseCost:18,color:'#9a4646',hi:'#e09090',icon:'<path d="M2 20h20"/><path d="m4 20 2.5-8 2.5 8M9.5 20 12 9l2.5 11M15 20l2.5-7 2.5 7"/>',desc:'碰到即失败'},
   piston:{name:'活塞',cat:'mech',mu:.40,e:.20,costDiv:6,baseCost:45,color:'#587a99',hi:'#9cbcd4',icon:'<rect x="3" y="9" width="13" height="6" rx="2"/><path d="M16 12h5M6 6v12"/><path d="M3 6l3 3-3 3"/>',desc:'往复推动小球'},
+  rope:{name:'轻绳',cat:'mech',mu:0,e:0,costDiv:10,baseCost:10,color:'#8a7a5a',hi:'#c8b894',icon:'<circle cx="12" cy="5" r="2"/><path d="M12 7v10"/><circle cx="12" cy="19" r="2.6"/>',desc:'只能拉不能推'},
   magnet:{name:'磁铁',cat:'em',mu:.30,e:0,costDiv:6,baseCost:35,color:'#e05a5a',hi:'#f09090',icon:'<path d="M6 4v10a6 6 0 0 0 12 0V4"/><path d="M6 4h4M14 4h4"/>',desc:'N/S 双极'},
   efield:{name:'电场区',cat:'em',mu:.30,e:0,costDiv:5,baseCost:30,color:'#3a80a0',hi:'#70b0cc',icon:'<rect x="3" y="7" width="18" height="10" rx="1"/><path d="M7 12h8M13 9l3 3-3 3"/>',desc:'全场吸引 / 矩形推力'},
   coil:{name:'电磁铁',cat:'em',mu:.30,e:0,costDiv:6,baseCost:45,color:'#b85a9e',hi:'#e090c8',icon:'<path d="M5 6c2 0 2 4 0 4s-2 4 0 4 2 4 0 4"/><path d="M9 6c2 0 2 4 0 4s-2 4 0 4 2 4 0 4"/><path d="M13 6c2 0 2 4 0 4s-2 4 0 4 2 4 0 4"/><path d="M17 12h4"/>',desc:'可开关磁力源'},
@@ -73,7 +74,7 @@ const COMPONENTS={
   lamp:{name:'电灯',cat:'circ',mu:0,e:0,costDiv:900,baseCost:15,color:'#c8b03a',hi:'#f8e880',icon:'<circle cx="12" cy="10" r="4"/><path d="M9 16h6M10 19h4"/>',desc:'通电就亮'},
   door:{name:'闸门',cat:'circ',mu:.6,e:0,costDiv:900,baseCost:50,color:'#7a6a5a',hi:'#b0a090',icon:'<rect x="6" y="3" width="12" height="18" rx="1"/><circle cx="15" cy="12" r="1"/>',desc:'通电才打开'},
 };
-const MECH_PARTS=['ramp','spring','belt','bouncy','wall','fan','lever','rotor','spike','piston'];
+const MECH_PARTS=['ramp','spring','belt','bouncy','wall','fan','lever','rotor','spike','piston','rope'];
 const EM_PARTS=['magnet','efield','coil'];
 const CIRC_PARTS=['battery','wire','switch','lamp','door'];
 const CIRC_SNAP=16;          /* 端点吸附半径：小于 16px 视为接上了 */
@@ -201,6 +202,7 @@ function loadLevel(i){
 }
 function newHist(){return{t:[],x:[],y:[],v:[],ek:[],n:[],fe:[],fm:[],fg:[],f:[]};}
 function resetBall(){const lv=currentLevel();
+  state.parts.forEach(function(p){if(p.type==='rope'){p.captured=false;p._a=null;p._b=null;}});
   state.bodies=(lv.bodies||[]).map(function(b){return Object.assign({w:36,h:36,mu:0.35,angle:0},b,{vx:0,vy:0,onGround:false});});state.ball.x=lv.start.x;state.ball.y=lv.start.y;state.ball.vx=0;state.ball.vy=0;state.ball.trail=[];state.ball.contacts=[];state.ball.emForces=[];
   state.ball.stabbed=false;
   state.stillT=0;state.stillPaused=false;state.hist=newHist();resetMovingParts();}
@@ -288,7 +290,7 @@ function resetMovingParts(){
 
 /* ============ 物理 ============ */
 /* 不参与线段碰撞的装置类型（查表比 7 次字符串比较快） */
-const NON_SOLID={fan:1,magnet:1,efield:1,coil:1,battery:1,wire:1,switch:1,lamp:1};
+const NON_SOLID={fan:1,magnet:1,efield:1,coil:1,battery:1,wire:1,switch:1,lamp:1,rope:1};
 
 /* 线段记录：附带 AABB，供碰撞粗筛。整个线段表每帧只构建一次，所有子步共用
    （旧实现每个子步都重建一遍，240 次/秒的数组与对象分配）。 */
@@ -571,6 +573,64 @@ function collideBallBody(ball,b){
   if(vn<0){ball.vx-=vn*wx;ball.vy-=vn*wy;}
   ball.contacts.push({nx:wx,ny:wy,tx:-wy,ty:wx,N:0,fric:0,vt:0,vn:0,type:'box',mu:(b.mu==null?0.35:b.mu),label:'方块'});
 }
+/* 轻绳 = 距离约束。两端各吸附到一个"锚"：小球 / 方块 / 固定点。
+   绳子绷紧（实际距离 > 绳长）时，按质量把两端拉回，并消掉相互分离的速度。
+   吸附结果缓存在 p._a / p._b，避免运行时来回跳。 */
+function ropeAnchorAt(pt){
+  const ball=state.ball;
+  if(Math.hypot(ball.x-pt.x,ball.y-pt.y)<64){
+    return {kind:'ball',
+      get:function(){return [ball.x,ball.y];},
+      shift:function(dx,dy){ball.x+=dx;ball.y+=dy;},
+      vel:function(){return [ball.vx,ball.vy];},
+      addVel:function(dx,dy){ball.vx+=dx;ball.vy+=dy;},
+      w:1};
+  }
+  const list=state.bodies||[];
+  for(let i=0;i<list.length;i++){
+    const b=list[i];
+    const reach=Math.max(b.w||30,b.h||30)/2+26;
+    if(Math.hypot(b.x-pt.x,b.y-pt.y)<reach){
+      return {kind:'box',i:i,
+        get:function(){return [b.x,b.y];},
+        shift:function(dx,dy){b.x+=dx;b.y+=dy;},
+        vel:function(){return [b.vx||0,b.vy||0];},
+        addVel:function(dx,dy){b.vx=(b.vx||0)+dx;b.vy=(b.vy||0)+dy;},
+        w:1};
+    }
+  }
+  return {kind:'point',
+    get:function(){return [pt.x,pt.y];},
+    shift:function(){},vel:function(){return [0,0];},addVel:function(){},w:0};
+}
+function ropeEnds(p){
+  if(!p._a)p._a=ropeAnchorAt(p.a);
+  if(!p._b)p._b=ropeAnchorAt(p.b);
+  return [p._a,p._b];
+}
+function ropeConstraint(ball,p){
+  const L=Math.hypot(p.b.x-p.a.x,p.b.y-p.a.y)||1;
+  const ends=ropeEnds(p);
+  const A=ends[0],B=ends[1];
+  if(A.kind==='point'&&B.kind==='point')return;      /* 两端都没接东西：只是装饰 */
+  const a=A.get(),b=B.get();
+  const dx=b[0]-a[0],dy=b[1]-a[1];
+  const d=Math.hypot(dx,dy)||1;
+  if(d<=L)return;                                     /* 松弛 */
+  const nx=dx/d,ny=dy/d,pen=d-L;
+  const sum=(A.w+B.w)||1;
+  A.shift(nx*pen*A.w/sum,ny*pen*A.w/sum);
+  B.shift(-nx*pen*B.w/sum,-ny*pen*B.w/sum);
+  const va=A.vel(),vb=B.vel();
+  const rel=(vb[0]-va[0])*nx+(vb[1]-va[1])*ny;
+  if(rel>0){                                          /* 只消掉相互远离的速度 */
+    const imp=rel/sum;
+    A.addVel(nx*imp*A.w,ny*imp*A.w);
+    B.addVel(-nx*imp*B.w,-ny*imp*B.w);
+  }
+  p.taut=true;
+  ball.contacts.push({nx:nx,ny:ny,tx:-ny,ty:nx,N:0,fric:0,vt:0,vn:0,type:'rope',mu:0,label:'轻绳'});
+}
 function physicsStep(dt,segs){
   const ball=state.ball,parts=state.parts;
   ball.contacts.length=0;                 /* 每个子步自己清空，外部 forget 也不会累加 */
@@ -587,6 +647,7 @@ function physicsStep(dt,segs){
   }
   for(let i=0;i<sg.length;i++)collide(ball,sg[i],dt);
   stepBodies(dt,sg);
+  for(let i=0;i<parts.length;i++){if(parts[i].type==='rope')ropeConstraint(ball,parts[i]);}
   if(state.bodies&&state.bodies.length){for(let i=0;i<state.bodies.length;i++)collideBallBody(ball,state.bodies[i]);}
   if(state.settings.showTrail){
     const tr=ball.trail,last=tr[tr.length-1];
@@ -872,6 +933,7 @@ function drawPart(p,isSel){
   if(p.type==='coil')return drawCoil(p,isSel);
   if(p.type==='rotor')return drawRotor(p,isSel);
   if(p.type==='spike')return drawSpike(p,isSel);
+  if(p.type==='rope')return drawRope(p,isSel);
   if(p.type==='piston')return drawPiston(p,isSel);
   if(p.type==='battery')return drawBattery(p,isSel);
   if(p.type==='wire')return drawWire(p,isSel);
@@ -1270,6 +1332,31 @@ function drawDoor(p,isSel){
   ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1.2;ctx.stroke();
   ctx.restore();
   if(isSel)drawHandles(p);
+}
+
+function drawRope(p,isSel){
+  const def=COMPONENTS.rope;
+  const ball=state.ball;
+  const end=p.captured?{x:ball.x,y:ball.y}:p.b;
+  ctx.save();ctx.lineCap='round';
+  ctx.strokeStyle='rgba(138,122,90,.85)';ctx.lineWidth=2.2;
+  if(p.captured){
+    ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(end.x,end.y);ctx.stroke();
+  }else{
+    ctx.setLineDash([5,5]);
+    ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.lineTo(p.b.x,p.b.y);ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.beginPath();ctx.arc(p.a.x,p.a.y,5,0,Math.PI*2);ctx.fillStyle='#8a7a5a';ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.5;ctx.stroke();
+  if(!p.captured){
+    ctx.beginPath();ctx.arc(p.b.x,p.b.y,4,0,Math.PI*2);
+    ctx.fillStyle='rgba(138,122,90,.5)';ctx.fill();
+  }
+  ctx.restore();
+  if(isSel)drawHandles(p);
+  drawLabel((p.a.x+p.b.x)/2,(p.a.y+p.b.y)/2-18,
+    'L='+Math.round(Math.hypot(p.b.x-p.a.x,p.b.y-p.a.y)),def.color);
 }
 
 /* ============ 力可视化 ============ */
