@@ -146,7 +146,14 @@
       
       <!-- 力学装置 -->
       <div class="tab-panel" id="tabMech">
-        <div class="section-title">力学装置</div>
+        <div class="section-title">方块 / 物块</div>
+        <div class="grid" id="partsBody"></div>
+        <div class="pinfo" id="bodyInfo"></div>
+        <div class="body-list" id="bodyList"></div>
+        <button class="full toggle on" id="btnToggleBodyForce" style="margin-top:2px">方块受力箭头<span class="ind"></span></button>
+        <div class="seg-tip">点「放置方块」再点画布加一块（可连续放）；点画布上的方块能拖动、改边长和摩擦 μ。运行后每块单独算 N / f / a。</div>
+
+        <div class="section-title section-gap">力学装置</div>
         <div class="grid" id="partsMech"></div>
         <div class="btn-row"><button class="sm danger" id="btnClearAll">清空所有装置</button></div>
       </div>
@@ -178,6 +185,10 @@
         <div class="section-title dev">开发者模式</div>
         <div class="pinfo" id="devStatus"></div>
         <button class="full magnet" id="btnDevToggle" style="margin-bottom:8px">开启开发者模式</button>
+        <div class="section-title dev section-gap">沙盒</div>
+        <div class="pinfo" id="sandboxInfo"></div>
+        <button class="full" id="btnSandbox" style="margin-bottom:6px">🧪 新建沙盒（清空画布）</button>
+        <button class="full warn" id="btnDevClearCanvas" style="margin-bottom:6px">🧹 清空地形 / 装置 / 方块</button>
         <div class="section-title dev section-gap">导出 / 导入</div>
         <div class="btn-row">
           <button class="sm" id="btnDevExport">📤 导出当前</button>
@@ -300,7 +311,7 @@
       </button>
       <button class="sm-item dev" id="smDev">
         <span class="ico"><svg viewBox="0 0 24 24"><path d="m8.5 8-4 4 4 4"/><path d="m15.5 8 4 4-4 4"/><path d="m13 5-2 14"/></svg></span>
-        <span class="tx"><b>开发者模式</b><i>不扣预算 · 导入导出 JSON</i></span><span class="arrow">›</span>
+        <span class="tx"><b>开发者模式 / 沙盒</b><i>无预算、不判终点 · 加方块与轻绳 · 导出关卡</i></span><span class="arrow">›</span>
       </button>
       <button class="sm-item" id="smSettings">
         <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg></span>

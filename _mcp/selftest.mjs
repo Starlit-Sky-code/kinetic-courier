@@ -51,7 +51,7 @@ const tools = await rpc('tools/list', {});
 ok(tools.result.tools.length === 6, 'tools/list', tools.result.tools.map((t) => t.name).join(','));
 
 const comps = await call('list_components', {});
-ok(comps.length === 18, 'list_components', `${comps.length} 种装置`);
+ok(comps.length === 19, 'list_components', `${comps.length} 种装置`);
 ok(comps.some((c) => c.type === 'door' && c.solid), '闸门是实体');
 
 const schema = await call('level_schema', {});

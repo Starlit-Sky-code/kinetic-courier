@@ -41,7 +41,8 @@ function loadLevelInto(app, level) {
     a: { ...p.a }, b: { ...p.b }, fixed: true, cost: 0, cd: 0,
   }));
   app.state.parts.forEach((p) => { if (p.motion) app.eval('partSyncOrigin(' + JSON.stringify(p) + ')'); });
-  app.state.devMode = true;
+  /* 不要用 devMode 来跳过预算：开发者模式现在等于沙盒（不判定终点） */
+  app.state.devMode = false;
   app.state.mode = 'edit';
   const ball = lv.defaultBall || {};
   app.state.ball.material = ball.material || 'plastic';

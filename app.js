@@ -147,9 +147,9 @@ const BUILTIN_LEVELS=[
 ];
 
 /* ============ 状态 ============ */
-const state={li:3,mode:'edit',running:false,devMode:false,parts:[],undoStack:[],redoStack:[],selected:null,dragHandle:null,dragPart:null,drawing:null,pendingTerrain:null,editMode:'place',tool:'ramp',elapsed:0,acc:0,lastT:0,
+const state={li:3,mode:'edit',running:false,devMode:false,parts:[],undoStack:[],redoStack:[],selected:null,selBody:null,dragBody:null,dragHandle:null,dragPart:null,drawing:null,pendingTerrain:null,editMode:'place',tool:'ramp',elapsed:0,acc:0,lastT:0,
   stillT:0,stillPaused:false,chartKey:null,hist:null,menuOpen:false,solutionPlay:false,
-  settings:{springK:1300,beltSpeed:400,fanPower:2500,magK:MAG_K_BASE,efield:4000,gravK:8000,boostPower:1500,timeScale:1,showForces:true,showTrail:true,showField:true,showRef:true,autoPause:true},
+  settings:{springK:1300,beltSpeed:400,fanPower:2500,magK:MAG_K_BASE,efield:4000,gravK:8000,boostPower:1500,timeScale:1,showForces:true,showBodyForces:true,showTrail:true,showField:true,showRef:true,autoPause:true},
   customLevels:[],allLevels:[],bestMap:{},ball:{material:'positive',size:'medium',r:14,mass:1,charge:1,mag:0,bounce:.3,x:0,y:0,vx:0,vy:0,trail:[],contacts:[],emForces:[]},bodies:[]};
 
 /* ============ Canvas ============ */
@@ -187,7 +187,16 @@ function updateBallPhysics(){const mat=BALL_MATERIALS[state.ball.material]||BALL
 
 /* ============ 关卡 ============ */
 function loadCustomLevels(){try{return JSON.parse(localStorage.getItem('lxkd_custom_v20')||'[]');}catch(e){return[];}}
-function saveCustomLevels(){localStorage.setItem('lxkd_custom_v20',JSON.stringify(state.customLevels));}
+function saveCustomLevels(){
+  /* 存盘前把方块上的运行态字段（vx/onGround/法线…）剥掉，只留关卡数据 */
+  const clean=state.customLevels.map(function(lv){
+    const bl=(lv.bodies||[]).map(function(b){
+      return {x:Math.round(b.ox!=null?b.ox:b.x),y:Math.round(b.oy!=null?b.oy:b.y),w:b.w,h:b.h,mu:b.mu,angle:b.angle};
+    });
+    return Object.assign({},lv,{bodies:bl});
+  });
+  localStorage.setItem('lxkd_custom_v20',JSON.stringify(clean));
+}
 function refreshLevels(){state.allLevels=[...BUILTIN_LEVELS,...state.customLevels];}
 function currentLevel(){return (state.learnOn&&state.learnLevel)?state.learnLevel:state.allLevels[state.li];}
 function loadLevel(i){
@@ -195,15 +204,16 @@ function loadLevel(i){
   const lvPre=currentLevel();
   state.parts=(lvPre.props||[]).map(p=>Object.assign({},p,{a:{...p.a},b:{...p.b},fixed:true,cost:0,cd:0}));
   state.parts.forEach(p=>{if(p.motion)partSyncOrigin(p);});
-  state.selected=null;state.drawing=null;state.dragHandle=null;state.dragPart=null;
+  state.selected=null;state.selBody=null;state.drawing=null;state.dragHandle=null;state.dragPart=null;state.dragBody=null;
   state.undoStack=[];state.redoStack=[];state.mode='edit';state.running=false;state.elapsed=0;state.acc=0;state.solutionPlay=false;
   const lv=currentLevel();if(lv.defaultBall){state.ball.material=lv.defaultBall.material||'plastic';state.ball.size=lv.defaultBall.size||'medium';}
-  updateBallPhysics();resetBall();hideModal();refreshBallTab();refreshEMStatus();refreshProps();refreshLevelList();syncUI();updateUndoRedo();
+  updateBallPhysics();resetBall();hideModal();refreshBallTab();refreshEMStatus();refreshProps();refreshBodyList();refreshLevelList();syncUI();updateUndoRedo();
 }
 function newHist(){return{t:[],x:[],y:[],v:[],ek:[],n:[],fe:[],fm:[],fg:[],f:[]};}
 function resetBall(){const lv=currentLevel();
   state.parts.forEach(function(p){if(p.type==='rope'){p.captured=false;p._a=null;p._b=null;}});
-  state.bodies=(lv.bodies||[]).map(function(b){return Object.assign({w:36,h:36,mu:0.35,angle:0},b,{vx:0,vy:0,onGround:false});});state.ball.x=lv.start.x;state.ball.y=lv.start.y;state.ball.vx=0;state.ball.vy=0;state.ball.trail=[];state.ball.contacts=[];state.ball.emForces=[];
+  resetBodies();
+  state.ball.x=lv.start.x;state.ball.y=lv.start.y;state.ball.vx=0;state.ball.vy=0;state.ball.trail=[];state.ball.contacts=[];state.ball.emForces=[];
   state.ball.stabbed=false;
   state.stillT=0;state.stillPaused=false;state.hist=newHist();resetMovingParts();}
 function startRun(){if(!state.devMode&&totalCost()>currentLevel().budget)return;resetBall();state.elapsed=0;state.acc=0;state.mode='run';state.running=true;state.stillT=0;state.stillPaused=false;state.solutionPlay=false;syncUI();}
@@ -218,7 +228,14 @@ function finish(){
   showModal(stars,cost,state.elapsed,state.bestMap[key]||null);syncUI();
 }
 function partCost(type,len){const def=COMPONENTS[type];if(!def)return 10;return Math.max(6,Math.round(len/def.costDiv)+def.baseCost);}
-function totalCost(){return state.parts.reduce((s,p)=>s+(p.fixed?0:p.cost),0);}
+/* 玩家新增的方块按面积计造价；关卡自带的方块（没有 added 标记）算场景，不计价 */
+function bodyCost(b){return Math.max(6,Math.round((b.w||44)*(b.h||44)/600)+8);}
+function totalCost(){
+  let s=state.parts.reduce((a,p)=>a+(p.fixed?0:p.cost),0);
+  const lv=currentLevel();
+  if(lv&&Array.isArray(lv.bodies))for(let i=0;i<lv.bodies.length;i++){const b=lv.bodies[i];if(b.added)s+=bodyCost(b);}
+  return s;
+}
 
 /* 载入本关参考答案（成绩不计入最佳） */
 function loadSolution(){
@@ -249,9 +266,24 @@ function loadSolution(){
 }
 
 /* ============ 撤销 ============ */
-function pushUndo(){state.undoStack.push(JSON.stringify(state.parts));if(state.undoStack.length>40)state.undoStack.shift();state.redoStack=[];updateUndoRedo();}
-function undo(){if(!state.undoStack.length)return;state.redoStack.push(JSON.stringify(state.parts));state.parts=JSON.parse(state.undoStack.pop());state.selected=null;refreshProps();syncUI();updateUndoRedo();}
-function redo(){if(!state.redoStack.length)return;state.undoStack.push(JSON.stringify(state.parts));state.parts=JSON.parse(state.redoStack.pop());state.selected=null;refreshProps();syncUI();updateUndoRedo();}
+/* 快照同时带上方块：加块 / 移块 / 改 μ 也要能撤回 */
+function worldSnapshot(){
+  const bodies=(currentLevel().bodies||[]).map(b=>({x:b.ox!=null?b.ox:b.x,y:b.oy!=null?b.oy:b.y,w:b.w,h:b.h,mu:b.mu,angle:b.angle,added:!!b.added}));
+  return JSON.stringify({p:state.parts,b:bodies});
+}
+function restoreWorld(s){
+  if(!s)return;
+  let o;try{o=JSON.parse(s);}catch(e){return;}
+  if(Array.isArray(o)){state.parts=o;return;}     /* 旧格式只存了装置 */
+  state.parts=o.p||[];
+  const lv=currentLevel();
+  lv.bodies=(o.b||[]).map(b=>bodyNorm({x:b.x,y:b.y,w:b.w,h:b.h,mu:b.mu,angle:b.angle,added:!!b.added}));
+  syncBodiesFromLevel();
+  if(state.selBody&&state.bodies.indexOf(state.selBody)<0)state.selBody=null;
+}
+function pushUndo(){state.undoStack.push(worldSnapshot());if(state.undoStack.length>40)state.undoStack.shift();state.redoStack=[];updateUndoRedo();}
+function undo(){if(!state.undoStack.length)return;state.redoStack.push(worldSnapshot());restoreWorld(state.undoStack.pop());state.selected=null;refreshProps();refreshBodyList();syncUI();updateUndoRedo();}
+function redo(){if(!state.redoStack.length)return;state.undoStack.push(worldSnapshot());restoreWorld(state.redoStack.pop());state.selected=null;refreshProps();refreshBodyList();syncUI();updateUndoRedo();}
 function updateUndoRedo(){$('btnUndo').disabled=state.undoStack.length===0;$('btnRedo').disabled=state.redoStack.length===0;}
 
 /* ============ 动态障碍（旋转杆 / 活塞） ============ */
@@ -495,7 +527,31 @@ function applyForces(ball,dt){
 /* ============ 方块刚体 ============
    简化模型：方块只平移、不翻转（没有角动量）。碰撞按四个角点对线段做，
    每个角点独立做位置修正 + 法向冲量 + 该方块自己的摩擦。
-   这样"物块在斜面上是否下滑"完全由 tanθ 与 μ 决定，和课本一致。 */
+   这样"物块在斜面上是否下滑"完全由 tanθ 与 μ 决定，和课本一致。
+   状态里的 state.bodies 直接引用关卡的 lv.bodies：
+   编辑时拖动就是改关卡数据，运行时改动一律由 resetBodies() 从 (ox,oy) 还原。 */
+const BODY_DEFAULT={w:44,h:44,mu:.35,angle:0};
+function bodyName(i){return '方块 '+String.fromCharCode(65+(i%26));}
+function bodySyncOrigin(b){b.ox=b.x;b.oy=b.y;}
+function bodyNorm(b){
+  if(typeof b.w!=='number')b.w=BODY_DEFAULT.w;
+  if(typeof b.h!=='number')b.h=b.w;
+  if(b.mu==null)b.mu=BODY_DEFAULT.mu;
+  if(b.angle==null)b.angle=0;
+  if(b.ox==null)b.ox=b.x;
+  if(b.oy==null)b.oy=b.y;
+  return b;
+}
+function syncBodiesFromLevel(){
+  const lv=currentLevel();
+  if(!Array.isArray(lv.bodies))lv.bodies=[];
+  state.bodies=lv.bodies.map(bodyNorm);
+}
+function resetBodies(){
+  syncBodiesFromLevel();
+  state.bodies.forEach(function(b){b.x=b.ox;b.y=b.oy;b.vx=0;b.vy=0;b.onGround=false;b.gnx=0;b.gny=0;b.touching=0;});
+  if(state.selBody&&state.bodies.indexOf(state.selBody)<0)state.selBody=null;
+}
 function boxCorners(b){
   const hw=b.w/2,hh=b.h/2,a=b.angle||0,ca=Math.cos(a),sa=Math.sin(a);
   return [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(function(p){
@@ -531,14 +587,81 @@ function collideBodySeg(b,s,dt){
     const aFric=mu*G*dt;
     const nvt=Math.abs(vt)<=aFric?0:vt-Math.sign(vt)*aFric;
     b.vx+=(nvt-vt)*tx;b.vy+=(nvt-vt)*ty;
-    b.onGround=true;
+    /* 记下"把方块推向外部"的法线，供受力分析算支撑面倾角和 N */
+    b.gnx=-r.nx*cdir;b.gny=-r.ny*cdir;
+    b.onGround=true;b.touching=(b.touching||0)+1;
   }
+}
+/* 支撑面探测：不依赖碰撞求解器"这一帧有没有接触"（它会一步接触一步悬空地抖），
+   而是几何地找"贴着脚下"的那条线段，返回向外法线。 */
+function bodySupport(b,segs){
+  const list=segs||getSegments();
+  const cs=boxCorners(b);
+  let best=null;
+  for(let i=0;i<list.length;i++){
+    const s=list[i];
+    const cen=segSignedAt(b,s);
+    if(!cen)continue;                           /* 方块中心不在这条线段的跨度内 */
+    const dx=s.b.x-s.a.x,dy=s.b.y-s.a.y,L=Math.hypot(dx,dy)||1;
+    let nx=-dy/L,ny=dx/L;
+    if(cen.sd<0){nx=-nx;ny=-ny;}                /* 法线指向方块所在的那一侧 */
+    if(ny>-0.2)continue;                        /* 只认从下往上的支撑，侧墙不算 */
+    for(let k=0;k<4;k++){
+      const c=cs[k];
+      const cp=closestOnSeg(c.x,c.y,s.a.x,s.a.y,s.b.x,s.b.y);
+      const d=Math.hypot(c.x-cp.x,c.y-cp.y);
+      if(d>2)continue;                          /* 只认 2px 内"贴着"的角点 */
+      if(!best||d<best.pen)best={pen:d,nx:nx,ny:ny};
+    }
+  }
+  return best;
+}
+/* 单块受力（重力分解模型）：
+   由支撑面法线算出倾角 θ，N = mg·cosθ，f ≤ μN，
+   切向加速度由 g·sinθ 与摩擦竞争得出——"物块会不会下滑"和课本一致。
+   注意：这是重力+支撑的静力分析，球和绳的额外推挤不并入（球几乎无质量、绳只在该块被拴上时才拉）。 */
+function bodyStatics(b,segs){
+  const mu=(b.mu==null?BODY_DEFAULT.mu:b.mu);
+  const mg=G;                                  /* 方块质量固定 1，受力按 1 计 */
+  const sup=bodySupport(b,segs);
+  if(!sup){
+    return {air:true,mg:mg,N:0,f:0,a:G,net:mg,theta:0,tanT:0,mu:mu,vt:0,slide:true,tx:0,ty:1,gt:G};
+  }
+  const nx=sup.nx,ny=sup.ny;
+  const cosT=clamp(-ny,-1,1);
+  const sinT=Math.abs(nx);
+  const theta=Math.acos(cosT)*180/Math.PI;
+  const tanT=sinT/Math.max(cosT,1e-6);
+  const N=mg*cosT;
+  const tx=ny,ty=-nx;                          /* 切向基：与法线垂直 */
+  const gt=mg*ty;                              /* 重力在切向的分量（带符号） */
+  const fmax=mu*N;
+  const vt=b.vx*tx+b.vy*ty;                    /* 切向速度 */
+  let f=0,a=0;
+  if(Math.abs(vt)>6){                          /* 已经在滑：动摩擦，方向与速度相反 */
+    f=fmax;a=(gt-Math.sign(vt)*fmax);
+  }else if(Math.abs(gt)<=fmax){                /* 静摩擦顶得住：不动 */
+    f=Math.abs(gt);a=0;
+  }else{                                       /* 超过最大静摩擦：开始下滑 */
+    f=fmax;a=gt-Math.sign(gt)*fmax;
+  }
+  return {air:false,mg:mg,N:N,f:f,a:Math.abs(a),net:Math.abs(a),theta:theta,tanT:tanT,mu:mu,vt:vt,slide:Math.abs(a)>1,tx:tx,ty:ty,gt:gt,nx:nx,ny:ny};
+}
+/* 每个方块的一句策略 */
+function bodyAdvice(b,st){
+  const mu=st.mu;
+  if(st.air)return '悬空：没有支撑面，只受重力，a = g = '+G+'，做抛体运动。';
+  if(st.slide&&st.tanT<=1e-3)return `水平面上滑行：没有下滑力，静摩擦用不上，动摩擦 f=μN=${st.f.toFixed(0)} 让它减速，|a| = μg = ${st.a.toFixed(0)}。`;
+  if(st.slide)return `正在下滑：a = g(sinθ − μcosθ) = ${st.a.toFixed(0)}。<br>想让它停住：把 μ 提到 ${st.tanT.toFixed(2)} 以上，或把倾角压到 ${(Math.atan(mu)*180/Math.PI).toFixed(1)}° 以下。`;
+  if(st.tanT<=1e-3)return '水平面上：倾角 0°，重力没有切向分量，静摩擦为 0，方块保持静止。';
+  if(mu>=st.tanT)return `摩擦足够：μ=${mu.toFixed(2)} ≥ tanθ=${st.tanT.toFixed(2)}（临界值），方块静止。<br>想让它滑下来：把 μ 调到 ${st.tanT.toFixed(2)} 以下，或把倾斜面调陡。`;
+  return '即将开始下滑：静摩擦刚好顶住，再加一点倾角就会动。';
 }
 function stepBodies(dt,segs){
   const list=state.bodies;if(!list||!list.length)return;
   for(let i=0;i<list.length;i++){
     const b=list[i];
-    b.onGround=false;
+    b.onGround=false;b.gnx=0;b.gny=0;b.touching=0;
     b.vy+=G*dt;
     const sp=Math.hypot(b.vx,b.vy);
     if(sp>MAX_SPEED){const k=MAX_SPEED/sp;b.vx*=k;b.vy*=k;}
@@ -728,6 +851,7 @@ function drawTerrain(){
   }
 }
 function drawGoal(){
+  if(state.devMode)return;                 /* 开发者模式 / 沙盒：不判终点，也就不画终点 */
   const g=currentLevel().goal,t=performance.now()/500,pulse=1+Math.sin(t)*.06;
   ctx.save();ctx.shadowColor='rgba(200,160,64,.45)';ctx.shadowBlur=16;ctx.beginPath();ctx.arc(g.x,g.y,g.r*pulse,0,Math.PI*2);ctx.fillStyle='rgba(200,160,64,.14)';ctx.fill();ctx.restore();
   ctx.save();ctx.setLineDash([8,7]);ctx.strokeStyle=C.goal;ctx.lineWidth=3;ctx.beginPath();ctx.arc(g.x,g.y,g.r*pulse,0,Math.PI*2);ctx.stroke();ctx.restore();
@@ -1532,27 +1656,74 @@ function drawEditOverlay(){
   if(state.mode!=='edit')return;
   if(state.editMode==='terrain'){ctx.save();ctx.strokeStyle='rgba(200,140,60,.6)';ctx.lineWidth=2;ctx.setLineDash([10,6]);ctx.strokeRect(6,6,W-12,H-12);ctx.restore();drawLabel(W/2,30,'地形绘制模式','#8a6418');}
   else if(state.editMode==='start')drawLabel(W/2,30,'点击设置起点','#3a70c8');
-  else if(state.editMode==='goal')drawLabel(W/2,30,'点击设置终点','#8a6418');
+  else if(state.editMode==='goal'&&!state.devMode)drawLabel(W/2,30,'点击设置终点','#8a6418');
   if(state.pendingTerrain){ctx.save();ctx.strokeStyle='rgba(200,140,60,.75)';ctx.lineWidth=12;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(state.pendingTerrain.ax,state.pendingTerrain.ay);ctx.lineTo(state.pendingTerrain.bx,state.pendingTerrain.by);ctx.stroke();ctx.restore();}
 }
 
 /* ============ 主循环 ============ */
-function drawBodies(){
+function drawBodies(segs){
   const list=state.bodies;if(!list||!list.length)return;
   for(let i=0;i<list.length;i++){
-    const b=list[i],hw=b.w/2,hh=b.h/2,a=b.angle||0;
+    const b=list[i],hw=b.w/2,hh=b.h/2,a=b.angle||0,sel=b===state.selBody;
     ctx.save();
     ctx.translate(b.x,b.y);ctx.rotate(a);
-    ctx.shadowColor='rgba(163,177,198,.75)';ctx.shadowBlur=8;ctx.shadowOffsetY=5;
-    ctx.fillStyle='#8fa8d0';
+    if(sel){ctx.shadowColor='rgba(108,140,255,.6)';ctx.shadowBlur=12;}
+    else{ctx.shadowColor='rgba(163,177,198,.75)';ctx.shadowBlur=8;ctx.shadowOffsetY=5;}
+    ctx.fillStyle=sel?'#a4bce4':'#8fa8d0';
     roundRectPath(-hw,-hh,b.w,b.h,4);ctx.fill();
-    ctx.shadowColor='transparent';
-    ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;
+    ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+    ctx.strokeStyle=sel?'rgba(108,140,255,.9)':'rgba(255,255,255,.7)';ctx.lineWidth=2;
     roundRectPath(-hw+3,-hh+3,b.w-6,b.h-6,3);ctx.stroke();
     ctx.fillStyle='rgba(255,255,255,.9)';
     ctx.font='bold 9px '+bodyFont();ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('μ='+(b.mu==null?0.35:b.mu),0,0);
+    ctx.fillText('μ='+(b.mu==null?BODY_DEFAULT.mu:b.mu),0,0);
     ctx.restore();
+    /* 名字放在方块上方，运行中顺带显示状态 */
+    const st=state.mode==='run'?bodyStatics(b,segs):null;
+    let tag=bodyName(i);
+    if(st)tag+=st.air?' · 悬空':(st.slide?' · 滑动':' · 静止');
+    ctx.save();ctx.font='bold 10px '+bodyFont();
+    const tw=ctx.measureText(tag).width+10;
+    const r=placeChip(b.x,b.y-hh-12,tw,15,false);
+    ctx.fillStyle=sel?'rgba(108,140,255,.16)':'rgba(232,236,243,.95)';
+    roundRectPath(r.x,r.y,tw,15,5);ctx.fill();
+    ctx.fillStyle=sel?'#4a6ad0':'#5a6577';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(tag,r.x+tw/2,r.y+7.5);
+    ctx.restore();
+  }
+}
+/* 方块受力箭头：选中的那块画全（mg / N / f / 合力），其余只画一条合力 */
+function drawBodyForces(segs){
+  if(!state.settings.showBodyForces)return;
+  if(state.mode!=='run')return;
+  const list=state.bodies;if(!list||!list.length)return;
+  for(let i=0;i<list.length;i++){
+    const b=list[i];
+    const st=bodyStatics(b,segs),sel=b===state.selBody;
+    const scale=(sel?70:38)/Math.max(st.mg,1);
+    const half=Math.max(b.w,b.h)/2+4;
+    const arrow=(fx,fy,color,label,val)=>{
+      const mag=Math.hypot(fx,fy);if(mag<1)return;
+      const ux=fx/mag,uy=fy/mag;
+      const x1=b.x+ux*half,y1=b.y+uy*half;
+      const len=Math.min(90,mag*scale);
+      drawArrow(x1,y1,x1+ux*len,y1+uy*len,color,label,val);
+    };
+    /* 重力永远有 */
+    arrow(0,st.mg,C.fG,sel?'mg':null,st.mg);
+    if(!st.air){
+      arrow(st.nx*st.N,st.ny*st.N,C.fN,sel?'N':null,st.N);
+      /* 摩擦：与切向速度/下滑趋势相反 */
+      const sgn=st.slide?(st.vt!==0?-Math.sign(st.vt):-Math.sign(st.gt)):0;
+      if(st.f>1&&sgn!==0)arrow(st.tx*sgn*st.f,st.ty*sgn*st.f,C.fF,sel?'f':null,st.f);
+      /* 合力只画选中的那块，避免一堆方块时糊成一片 */
+      if(sel&&st.net>1){
+        const at=st.gt-(st.slide?Math.sign(st.vt)*st.f:Math.sign(st.gt)*st.f);
+        arrow(st.tx*at,st.ty*at,'#7a5aa8','F合',st.net);
+      }
+    }else if(sel){
+      drawLabel(b.x,b.y+half+16,'悬空 a=g','#8a6418');
+    }
   }
 }
 function render(){
@@ -1564,7 +1735,8 @@ function render(){
   ctx.save();if(sh)ctx.translate(sh.x,sh.y);
   drawGrid();drawTerrain();drawStart();drawGoal();
   for(const p of state.parts)drawPart(p,p===state.selected);
-  drawDrawingPreview();drawBodies();drawBall();drawMagnetForceLines();drawElectricPushArrow();drawForceAnalysis();drawOffscreenHint();drawEditOverlay();
+  const wsegs=getSegments();   /* 本帧共用一份线段表：方块标签和受力箭头都要用 */
+  drawDrawingPreview();drawBodies(wsegs);drawBall();drawMagnetForceLines();drawElectricPushArrow();drawForceAnalysis();drawBodyForces(wsegs);drawOffscreenHint();drawEditOverlay();
   ctx.restore();
 }
 /* 固定时间步推进：把帧时间累加到 acc，按 DT 逐步模拟。
@@ -1583,7 +1755,7 @@ function stepSimulation(frameDt){
   while(state.acc>=DT&&steps<MAX_SUBSTEP){
     physicsStep(DT,segs);
     state.acc-=DT;state.elapsed+=DT;steps++;
-    if(dist(ball.x,ball.y,g.x,g.y)<g.r+ball.r){finish();break;}
+    if(!state.devMode&&dist(ball.x,ball.y,g.x,g.y)<g.r+ball.r){finish();break;}
     if(ball.stabbed){state.running=false;state.mode='edit';toast('碰到尖刺，本次尝试失败');resetBall();syncUI();break;}
     if(ball.y>H+120||ball.x<-300||ball.x>W+300||state.elapsed>20){
       if(state.learnOn){state.running=false;break;}   /* 学习模式：停住保留画面，不重置 */
@@ -1616,27 +1788,70 @@ function stepOnce(){if(state.mode!=='run')return;state.running=false;physicsStep
 function toWorld(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(W/r.width),y:(e.clientY-r.top)*(H/r.height)};}
 function hitPart(pt){for(let i=state.parts.length-1;i>=0;i--){const p=state.parts[i];if(p.fixed)continue;const c=closestOnSeg(pt.x,pt.y,p.a.x,p.a.y,p.b.x,p.b.y);if(dist(pt.x,pt.y,c.x,c.y)<22)return p;}return null;}
 function hitHandle(pt){if(!state.selected)return null;if(dist(pt.x,pt.y,state.selected.a.x,state.selected.a.y)<18)return'a';if(dist(pt.x,pt.y,state.selected.b.x,state.selected.b.y)<18)return'b';return null;}
+function hitBody(pt){
+  const list=state.bodies||[];
+  for(let i=list.length-1;i>=0;i--){
+    const b=list[i],hw=b.w/2+3,hh=b.h/2+3,a=-(b.angle||0);
+    const rx=pt.x-b.x,ry=pt.y-b.y;
+    const lx=rx*Math.cos(a)-ry*Math.sin(a),ly=rx*Math.sin(a)+ry*Math.cos(a);
+    if(Math.abs(lx)<=hw&&Math.abs(ly)<=hh)return b;
+  }
+  return null;
+}
+function selectBody(b){state.selBody=b;state.selected=null;refreshProps();refreshBodyList();syncUI();}
+function deleteBody(b){
+  const lv=currentLevel();
+  pushUndo();
+  lv.bodies=(lv.bodies||[]).filter(x=>x!==b);
+  syncBodiesFromLevel();
+  if(state.selBody===b)state.selBody=null;
+  refreshProps();refreshBodyList();syncUI();
+}
+function addBodyAt(x,y){
+  const lv=currentLevel();
+  if(!Array.isArray(lv.bodies))lv.bodies=[];
+  const b=bodyNorm({x:Math.round(x),y:Math.round(y),w:BODY_DEFAULT.w,h:BODY_DEFAULT.h,mu:BODY_DEFAULT.mu,angle:0,added:true,vx:0,vy:0,onGround:false,gnx:0,gny:0,touching:0});
+  lv.bodies.push(b);
+  syncBodiesFromLevel();
+  state.selBody=b;state.selected=null;
+  refreshProps();refreshBodyList();
+  return b;
+}
 
 cv.addEventListener('pointerdown',e=>{
-  if(state.mode!=='edit')return;const pt=toWorld(e);cv.setPointerCapture(e.pointerId);
+  if(state.mode!=='edit')return;const pt=toWorld(e);
+  try{cv.setPointerCapture(e.pointerId);}catch(err){}   /* 合成事件没有真实 pointerId */
   if(state.editMode==='start'){currentLevel().start={x:pt.x,y:pt.y};state.editMode='place';syncEditorUI();return;}
-  if(state.editMode==='goal'){currentLevel().goal.x=pt.x;currentLevel().goal.y=pt.y;state.editMode='place';syncEditorUI();return;}
+  if(state.editMode==='goal'){
+    if(state.devMode){toast('开发者模式不判定终点：这里不需要终点');state.editMode='place';syncEditorUI();return;}
+    currentLevel().goal.x=pt.x;currentLevel().goal.y=pt.y;state.editMode='place';syncEditorUI();return;
+  }
   if(state.editMode==='terrain'){state.pendingTerrain={ax:pt.x,ay:pt.y,bx:pt.x,by:pt.y};return;}
   const h=hitHandle(pt);if(h){state.dragHandle=h;return;}
+  /* 方块优先：它画在装置上层 */
+  const hb=hitBody(pt);
+  if(hb){pushUndo();selectBody(hb);state.dragBody={b:hb,dx:hb.x-pt.x,dy:hb.y-pt.y};return;}
+  if(state.tool==='block'){
+    pushUndo();
+    const nb=addBodyAt(pt.x,pt.y);
+    state.dragBody={b:nb,dx:0,dy:0};
+    return;
+  }
   const p=hitPart(pt);
   if(p){
     if(p.type==='coil'&&state.selected===p){p.active=!p.active;return;}
     if(p.type==='switch'&&state.selected===p){p.closed=!p.closed;updateCircuit(1);refreshProps();return;}
-    state.selected=p;
+    state.selected=p;state.selBody=null;
     state.dragPart={part:p,offsetAX:p.a.x-pt.x,offsetAY:p.a.y-pt.y,offsetBX:p.b.x-pt.x,offsetBY:p.b.y-pt.y};
     refreshProps();return;
   }
-  state.selected=null;refreshProps();
+  state.selected=null;state.selBody=null;refreshProps();refreshBodyList();
   state.drawing={ax:pt.x,ay:pt.y,bx:pt.x,by:pt.y};
 });
 cv.addEventListener('pointermove',e=>{
   if(state.mode!=='edit')return;const pt=toWorld(e);
   if(state.editMode==='terrain'&&state.pendingTerrain){state.pendingTerrain.bx=pt.x;state.pendingTerrain.by=pt.y;return;}
+  if(state.dragBody){const b=state.dragBody.b;b.x=pt.x+state.dragBody.dx;b.y=pt.y+state.dragBody.dy;bodySyncOrigin(b);return;}
   if(state.dragHandle&&state.selected){
     let nx=pt.x,ny=pt.y;const sel=state.selected,other=state.dragHandle==='a'?sel.b:sel.a;
     let len=dist(nx,ny,other.x,other.y);
@@ -1661,6 +1876,10 @@ cv.addEventListener('pointerup',e=>{
   if(state.dragHandle){
     if(state.selected&&state.selected.motion)partSyncOrigin(state.selected);
     state.dragHandle=null;syncUI();return;
+  }
+  if(state.dragBody){
+    bodySyncOrigin(state.dragBody.b);
+    state.dragBody=null;refreshProps();refreshBodyList();syncUI();return;
   }
   if(state.dragPart){
     const dp=state.dragPart.part;if(dp&&dp.motion)partSyncOrigin(dp);
@@ -1692,7 +1911,9 @@ cv.addEventListener('pointerup',e=>{
 });
 window.addEventListener('keydown',e=>{
   if(state.menuOpen&&e.key==='Enter'){e.preventDefault();startFromMenu();return;}
-  if((e.key==='Delete'||e.key==='Backspace')&&state.selected&&state.mode==='edit'&&state.editMode==='place'){
+  if((e.key==='Delete'||e.key==='Backspace')&&state.mode==='edit'&&state.editMode==='place'){
+    if(state.selBody){deleteBody(state.selBody);return;}
+    if(!state.selected)return;
     pushUndo();state.parts=state.parts.filter(p=>p!==state.selected);state.selected=null;refreshProps();syncUI();
   }
   if(e.key===' '&&state.mode==='run'){e.preventDefault();state.running=!state.running;if(state.running){state.stillT=0;state.stillPaused=false;}syncUI();}
@@ -1807,8 +2028,10 @@ function buildPartsGrid(){
   MECH_PARTS.forEach(t=>mech.appendChild(makeBtn(t,'')));
   EM_PARTS.forEach(t=>em.appendChild(makeBtn(t,'mag')));
   if(circ)CIRC_PARTS.forEach(t=>circ.appendChild(makeBtn(t,'dev')));
+  buildBodyGrid();
 }
 $('btnToggleForce').addEventListener('click',()=>{state.settings.showForces=!state.settings.showForces;$('btnToggleForce').classList.toggle('on',state.settings.showForces);});
+$('btnToggleBodyForce').addEventListener('click',()=>{state.settings.showBodyForces=!state.settings.showBodyForces;$('btnToggleBodyForce').classList.toggle('on',state.settings.showBodyForces);});
 $('btnToggleField').addEventListener('click',()=>{state.settings.showField=!state.settings.showField;$('btnToggleField').classList.toggle('on',state.settings.showField);});
 $('btnToggleTrail').addEventListener('click',()=>{state.settings.showTrail=!state.settings.showTrail;$('btnToggleTrail').classList.toggle('on',state.settings.showTrail);});
 $('btnToggleRef').addEventListener('click',()=>{state.settings.showRef=!state.settings.showRef;$('btnToggleRef').classList.toggle('on',state.settings.showRef);});
@@ -1830,8 +2053,105 @@ bindSlider('em_magK','magK','em_magK_v',v=>Math.round(v/1000000)+'M');
 bindSlider('em_E','efield','em_E_v');
 
 /* 属性面板刷新（重做） */
+/* ============ 方块面板 ============ */
+const BOX_ICON='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>';
+function buildBodyGrid(){
+  const grid=$('partsBody');if(!grid)return;
+  grid.innerHTML='';
+  const btn=document.createElement('button');
+  btn.className='card'+(state.tool==='block'?' on':'');
+  btn.dataset.type='block';   /* 和装置卡共用选中态选择器，切走时高亮会一起清掉 */
+  btn.innerHTML=`<span class="ico"><svg viewBox="0 0 24 24">${BOX_ICON}</svg></span><span>放置方块</span><span class="sub">可放多块</span>`;
+  btn.title='选中后在画布上点一下，放一块方块；可以连续放多块';
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.card[data-type]').forEach(x=>x.classList.remove('on'));
+    btn.classList.add('on');
+    state.tool='block';
+    toast('点画布放置方块，可连续放多块；点已有的块可以拖动');
+  });
+  grid.appendChild(btn);
+}
+function forceBars(st){
+  const mx=Math.max(st.mg,st.N,st.f,st.net,1);
+  const bar=(n,v,c)=>`<div class="bx-force"><span>${n}</span><span class="sbar"><i style="width:${Math.min(100,v/mx*100)}%;background:${c}"></i></span><b>${v.toFixed(0)}</b></div>`;
+  return bar('mg',st.mg,C.fG)+bar('N',st.N,C.fN)+bar('f',st.f,C.fF)+bar('F合',st.net,'#7a5aa8');
+}
+function refreshBodyList(){
+  const list=$('bodyList'),info=$('bodyInfo');
+  if(!list)return;
+  const bodies=state.bodies||[];
+  let bcost=0;for(const b of bodies)if(b.added)bcost+=bodyCost(b);
+  if(info)info.innerHTML=`<div><span class="k">方块</span><span class="v">${bodies.length} 块${bcost?` · 造价 ${bcost}`:''}</span></div>`+
+    (bodies.length?`<div><span class="k">选中</span><span class="v">${state.selBody?bodyName(state.bodies.indexOf(state.selBody)):'—'}</span></div>`:'');
+  list.innerHTML='';
+  if(!bodies.length){
+    const e=document.createElement('div');e.className='body-empty';
+    e.textContent='还没有方块。点上面的「放置方块」，再点画布放一块。';
+    list.appendChild(e);return;
+  }
+  bodies.forEach((b,i)=>{
+    const row=document.createElement('div');
+    row.className='body-row'+(b===state.selBody?' on':'');
+    row.innerHTML=`<b>${String.fromCharCode(65+(i%26))}</b><span>μ ${(b.mu==null?BODY_DEFAULT.mu:b.mu).toFixed(2)} · ${Math.round(b.w)}px</span><span class="bl-v" id="blV${i}">—</span>`;
+    row.addEventListener('click',()=>selectBody(b));
+    list.appendChild(row);
+  });
+  updateBodyRows();
+}
+function updateBodyRows(){
+  const bodies=state.bodies||[];
+  for(let i=0;i<bodies.length;i++){
+    const el=$('blV'+i);if(!el)continue;
+    if(state.mode!=='run'){el.textContent='—';el.removeAttribute&&el.removeAttribute('data-st');continue;}
+    const st=bodyStatics(bodies[i]);
+    /* 每块单独一行读数：静止/滑动 + N / f / a */
+    el.textContent=st.air?'悬空 a=g':`N${Math.round(st.N)} f${Math.round(st.f)} a${Math.round(st.a)}`;
+    el.dataset.st=st.air?'air':(st.slide?'slide':'rest');
+  }
+}
+function refreshBodyLive(){
+  const b=state.selBody;if(!b)return;
+  const st=state.mode==='run'?bodyStatics(b):null;
+  const ana=$('bx_ana');
+  if(ana)ana.innerHTML=st?`θ=${st.theta.toFixed(1)}° · tanθ=${st.tanT.toFixed(2)} · μ=${st.mu.toFixed(2)}<br>N=${st.N.toFixed(0)} · f=${st.f.toFixed(0)} · a=${st.a.toFixed(0)}`:'运行后显示这块的受力分解';
+  const fb=$('bxForces');if(fb)fb.innerHTML=st?forceBars(st):'';
+  const tip=$('bxTip');if(tip)tip.innerHTML=st?bodyAdvice(b,st):'点运行，这里会算出支撑力 N、摩擦 f 和加速度 a。';
+  const pos=$('bx_pos');if(pos)pos.textContent=Math.round(b.x)+','+Math.round(b.y);
+}
+function renderBodyProps(b){
+  const panel=$('propPanel'),content=$('propContent');
+  panel.classList.add('show');
+  const i=state.bodies.indexOf(b);
+  const mu=(b.mu==null?BODY_DEFAULT.mu:b.mu);
+  $('propTitle').textContent=bodyName(i)+' · 方块';
+  let html='';
+  html+=`<div class="formula-box"><div class="eq">N = mg·cosθ　f ≤ μN</div><div class="ex" id="bx_ana">运行后显示这块的受力分解</div></div>`;
+  html+=`<div id="bxForces"></div>`;
+  html+=`<div class="seg-tip" id="bxTip">点运行，这里会算出支撑力 N、摩擦 f 和加速度 a。</div>`;
+  html+=`<div class="field"><label>边长</label><input type="range" id="bx_size" min="24" max="120" step="4" value="${Math.round(b.w)}"><span class="pval" id="bx_size_v">${Math.round(b.w)}px</span></div>`;
+  html+=`<div class="field"><label>旋转</label><input type="range" id="bx_angle" min="-45" max="45" step="1" value="${Math.round(b.angle||0)}"><span class="pval" id="bx_angle_v">${Math.round(b.angle||0)}°</span></div>`;
+  html+=`<div class="field"><label>摩擦 μ</label><input type="range" id="bx_mu" min="0" max="1" step="0.05" value="${mu}"><span class="pval" id="bx_mu_v">${mu.toFixed(2)}</span></div>`;
+  html+=`<div class="field"><label>位置</label><span class="pval" id="bx_pos">${Math.round(b.x)},${Math.round(b.y)}</span></div>`;
+  html+=`<div class="btn-row" style="margin-top:6px"><button class="sm" id="bx_copy">复制一块</button><button class="sm danger" id="bx_del">删除</button></div>`;
+  content.innerHTML=html;
+  const bind=(id,fn)=>{const el=$(id);if(el)el.addEventListener('input',e=>{fn(+e.target.value);refreshBodyLive();syncUI();});};
+  bind('bx_size',v=>{b.w=v;b.h=v;const t=$('bx_size_v');if(t)t.textContent=Math.round(v)+'px';refreshBodyList();});
+  bind('bx_angle',v=>{b.angle=v;const t=$('bx_angle_v');if(t)t.textContent=Math.round(v)+'°';});
+  bind('bx_mu',v=>{b.mu=v;const t=$('bx_mu_v');if(t)t.textContent=v.toFixed(2);refreshBodyList();});
+  const cp=$('bx_copy');
+  if(cp)cp.addEventListener('click',()=>{
+    const lv=currentLevel();pushUndo();
+    const nb=bodyNorm({x:b.x+Math.round(b.w*.8),y:b.y,w:b.w,h:b.h,mu:b.mu,angle:b.angle,added:true,vx:0,vy:0,onGround:false,gnx:0,gny:0,touching:0});
+    lv.bodies.push(nb);syncBodiesFromLevel();
+    state.selBody=nb;refreshBodyList();refreshProps();syncUI();
+  });
+  const del=$('bx_del');if(del)del.addEventListener('click',()=>deleteBody(b));
+  refreshBodyLive();
+}
+
 function refreshProps(){
   const panel=$('propPanel'),content=$('propContent');
+  if(state.selBody){renderBodyProps(state.selBody);return;}
   if(!state.selected){panel.classList.remove('show');return;}
   panel.classList.add('show');
   const p=state.selected,def=COMPONENTS[p.type],len=dist(p.a.x,p.a.y,p.b.x,p.b.y);
@@ -1923,7 +2243,7 @@ function refreshProps(){
   content.querySelectorAll('[data-dir]').forEach(btn=>{btn.addEventListener('click',()=>{p.efieldDir=btn.dataset.dir;refreshProps();});});
   const del=$('p_delete');if(del)del.addEventListener('click',()=>{if(state.mode!=='edit')return;pushUndo();state.parts=state.parts.filter(x=>x!==p);state.selected=null;refreshProps();syncUI();});
 }
-$('propClose').addEventListener('click',()=>{state.selected=null;refreshProps();});
+$('propClose').addEventListener('click',()=>{state.selected=null;state.selBody=null;refreshProps();refreshBodyList();});
 
 $('btnRun').addEventListener('click',()=>{if(state.mode==='edit')startRun();else if(state.mode==='run'){state.running=!state.running;if(state.running){state.stillT=0;state.stillPaused=false;}syncUI();}});
 $('btnStep').addEventListener('click',stepOnce);
@@ -1945,15 +2265,25 @@ function refreshDevUI(){
   $('btnDevToggle').classList.toggle('magnet',on);
   $('btnDevToggle').textContent=on?'关闭开发者模式':'开启开发者模式';
   $('devStatus').innerHTML=on
-    ?`<div><span class="k">状态</span> <span class="ok">✓ 已开启</span></div><div style="margin-top:5px;color:var(--text-mute);font-size:10px">无限预算 · 可导出/导入 · 所有道具可用</div>`
-    :`<div><span class="k">状态</span> <span class="warn">✗ 已关闭</span></div><div style="margin-top:5px;color:var(--text-mute);font-size:10px">开启后：无预算限制、导出/导入、自由道具</div>`;
+    ?`<div><span class="k">状态</span> <span class="ok">✓ 已开启</span></div><div style="margin-top:5px;color:var(--text-mute);font-size:10px">无限预算 · 不判定终点 · 可加方块/轻绳 · 可导出导入</div>`
+    :`<div><span class="k">状态</span> <span class="warn">✗ 已关闭</span></div><div style="margin-top:5px;color:var(--text-mute);font-size:10px">开启后：无预算、无终点判定、自由道具</div>`;
+  const sb=$('sandboxInfo');
+  if(sb){
+    const lv=currentLevel();
+    sb.innerHTML=on
+      ?`<div><span class="k">地形</span> <span class="v">${lv.terrain.length} 条</span></div><div><span class="k">装置</span> <span class="v">${state.parts.filter(p=>!p.fixed).length} 个</span></div><div><span class="k">方块</span> <span class="v">${(lv.bodies||[]).length} 块</span></div>`
+      :`<div><span class="k">沙盒</span> <span class="warn">需先开启开发者模式</span></div>`;
+  }
   const bar=$('bar');bar.classList.toggle('dev',on);
   if(on)bar.querySelector('i').style.width='100%';
 }
-$('btnDev').addEventListener('click',()=>{state.devMode=!state.devMode;refreshDevUI();syncUI();});
-$('btnDevToggle').addEventListener('click',()=>{state.devMode=!state.devMode;refreshDevUI();syncUI();});
+$('btnDev').addEventListener('click',()=>{state.devMode=!state.devMode;if(state.devMode&&state.editMode==='goal')state.editMode='place';refreshDevUI();syncEditorUI();syncUI();});
+$('btnDevToggle').addEventListener('click',()=>{state.devMode=!state.devMode;if(state.devMode&&state.editMode==='goal')state.editMode='place';refreshDevUI();syncEditorUI();syncUI();});
 
-function levelToJSON(lv){return JSON.stringify({name:lv.name,hint:lv.hint||'',badge:lv.badge||'力学',budget:lv.budget,refCost:lv.refCost,defaultBall:lv.defaultBall,start:lv.start,goal:lv.goal,terrain:lv.terrain,props:lv.props||[],parts:lv.parts||[]},null,2);}
+function levelToJSON(lv){
+  const bodies=(lv.bodies||[]).map(b=>({x:Math.round(b.ox!=null?b.ox:b.x),y:Math.round(b.oy!=null?b.oy:b.y),w:b.w,h:b.h,mu:b.mu,angle:b.angle}));
+  return JSON.stringify({name:lv.name,hint:lv.hint||'',badge:lv.badge||'力学',budget:lv.budget,refCost:lv.refCost,defaultBall:lv.defaultBall,start:lv.start,goal:lv.goal,terrain:lv.terrain,bodies:bodies,props:lv.props||[],parts:lv.parts||[]},null,2);
+}
 $('btnDevExport').addEventListener('click',()=>{
   const lv=currentLevel();
   const exportLv={...lv,parts:state.parts.map(p=>({...p,cost:partCost(p.type,dist(p.a.x,p.a.y,p.b.x,p.b.y))}))};
@@ -1990,8 +2320,48 @@ $('btnDevImport').addEventListener('click',()=>{
 });
 $('btnDevClear').addEventListener('click',()=>{
   if(!confirm('清空当前关卡所有装置？'))return;
-  state.parts=state.parts.filter(p=>p.fixed);state.selected=null;state.undoStack=[];state.redoStack=[];
-  updateUndoRedo();refreshProps();syncUI();
+  state.parts=state.parts.filter(p=>p.fixed);state.selected=null;state.selBody=null;state.undoStack=[];state.redoStack=[];
+  updateUndoRedo();refreshProps();refreshBodyList();syncUI();
+});
+/* ============ 沙盒 ============ */
+$('btnSandbox').addEventListener('click',()=>{
+  /* 已经在一个沙盒里就直接清空它，免得每次点都往关卡列表里塞新条目 */
+  const cur=currentLevel();
+  if(cur&&cur.badge==='沙盒'){
+    cur.terrain=[{a:{x:0,y:540},b:{x:960,y:540}}];
+    cur.bodies=[];cur.start={x:110,y:260};
+    state.parts=[];state.selected=null;state.selBody=null;
+    syncBodiesFromLevel();resetBall();
+    refreshBodyList();refreshProps();syncEditorUI();syncUI();
+    toast('沙盒已清空：画地形 / 放装置 / 放方块，然后点运行');
+    return;
+  }
+  const lv={
+    name:'沙盒 · '+String(state.customLevels.length+1).padStart(2,'0'),
+    badge:'沙盒',hint:'开发者模式：无限预算 · 不判定终点',
+    budget:9999,refCost:999,
+    defaultBall:{material:'plastic',size:'medium'},
+    start:{x:110,y:260},
+    goal:{x:860,y:480,r:28},          /* 留着兼容字段，开发者模式里不画也不判 */
+    terrain:[{a:{x:0,y:540},b:{x:960,y:540}}],
+    parts:[],props:[],bodies:[]
+  };
+  state.customLevels.push(lv);saveCustomLevels();refreshLevels();
+  state.li=state.allLevels.length-1;
+  state.devMode=true;
+  loadLevel(state.li);
+  refreshDevUI();refreshBodyList();syncEditorUI();syncUI();
+  toast('沙盒已建好：画地形 / 放装置 / 放方块，点「运行」自由测试',3600);
+});
+$('btnDevClearCanvas').addEventListener('click',()=>{
+  if(!confirm('清空当前关卡的地形、装置和方块？'))return;
+  const lv=currentLevel();
+  pushUndo();
+  lv.terrain=[];lv.bodies=[];
+  state.parts=[];state.selected=null;state.selBody=null;state.dragBody=null;
+  syncBodiesFromLevel();
+  refreshBodyList();refreshProps();syncEditorUI();syncUI();
+  toast('已清空地形 / 装置 / 方块');
 });
 $('btnDevSample').addEventListener('click',()=>{
   const sample={name:'示例 · 引力传送',badge:'电磁',hint:'引力点+传送门+加速器+电场',budget:9999,refCost:999,defaultBall:{material:'plastic',size:'medium'},start:{x:80,y:300},goal:{x:880,y:300,r:28},terrain:[{a:{x:0,y:520},b:{x:960,y:520}}],parts:[
@@ -2038,11 +2408,16 @@ $('btnToggleEditor').addEventListener('click',()=>{
 function startEditing(){const lv=currentLevel();$('ed_name').value=lv.name;$('ed_hint').value=lv.hint||'';$('ed_budget').value=lv.budget;$('ed_refCost').value=lv.refCost;state.editMode='place';syncEditorUI();}
 function syncEditorUI(){
   const lv=currentLevel(),info1=$('ed_markerInfo'),info2=$('ed_terrainInfo');
-  if(info1)info1.innerHTML=`<span class="k">起点</span> <span class="v">(${lv.start.x.toFixed(0)},${lv.start.y.toFixed(0)})</span> · <span class="k">终点</span> <span class="v">(${lv.goal.x.toFixed(0)},${lv.goal.y.toFixed(0)})</span>`;
-  if(info2)info2.innerHTML=`<span class="k">地形线段</span> <span class="v">${lv.terrain.length}</span> 条`;
+  if(info1)info1.innerHTML=state.devMode
+    ?`<span class="k">起点</span> <span class="v">(${lv.start.x.toFixed(0)},${lv.start.y.toFixed(0)})</span> · <span class="k">终点</span> <span class="warn">未启用（开发者模式不判定）</span>`
+    :`<span class="k">起点</span> <span class="v">(${lv.start.x.toFixed(0)},${lv.start.y.toFixed(0)})</span> · <span class="k">终点</span> <span class="v">(${lv.goal.x.toFixed(0)},${lv.goal.y.toFixed(0)})</span>`;
+  if(info2)info2.innerHTML=`<span class="k">地形线段</span> <span class="v">${lv.terrain.length}</span> 条 · <span class="k">方块</span> <span class="v">${(lv.bodies||[]).length}</span> 块`;
 }
 $('ed_setStart').addEventListener('click',()=>{state.editMode='start';});
-$('ed_setGoal').addEventListener('click',()=>{state.editMode='goal';});
+$('ed_setGoal').addEventListener('click',()=>{
+  if(state.devMode){toast('开发者模式不判定终点：沙盒里不需要设终点');return;}
+  state.editMode='goal';
+});
 $('ed_drawTerrain').addEventListener('click',()=>{state.editMode=state.editMode==='terrain'?'place':'terrain';$('ed_drawTerrain').style.boxShadow=state.editMode==='terrain'?'var(--sh-is)':'var(--sh-rs)';});
 $('ed_clearTerrain').addEventListener('click',()=>{currentLevel().terrain=[];syncEditorUI();});
 $('ed_save').addEventListener('click',()=>{
@@ -2182,7 +2557,11 @@ function updateDetailPanel(){
   pushSample(ball,v,Ek,nS,fS,feM,fmM,fgM);
   if(state.chartKey)drawChart();
   refreshStatusRail();
+  /* 方块读数：10Hz 刷新就够，避免每帧重排 DOM */
+  _bodyReadT+=1;
+  if(_bodyReadT%6===0){updateBodyRows();if(state.selBody)refreshBodyLive();}
 }
+let _bodyReadT=0;
 
 /* 采样：同一时刻只记一个点（暂停时不会灌进重复数据） */
 function pushSample(ball,v,ek,n,f,fe,fm,fg){
@@ -2300,8 +2679,14 @@ $('chartClose').addEventListener('click',closeChart);
 
 function syncUI(){
   const lv=currentLevel();$('lvName').textContent=lv.name;
-  const badge=$('lvBadge');badge.textContent=lv.badge||'力学';badge.classList.toggle('em',lv.badge==='电磁');
-  $('lvHint').textContent=lv.hint||'';
+  const badge=$('lvBadge');
+  if(state.devMode){
+    badge.textContent='沙盒';badge.classList.remove('em');
+    $('lvHint').textContent='开发者模式：无限预算 · 不判定终点 · 自由搭场景';
+  }else{
+    badge.textContent=lv.badge||'力学';badge.classList.toggle('em',lv.badge==='电磁');
+    $('lvHint').textContent=lv.hint||'';
+  }
   const cost=totalCost(),over=!state.devMode&&cost>lv.budget;
   const bar=$('bar');bar.classList.toggle('over',over);
   if(state.devMode){bar.querySelector('i').style.width='100%';$('costTxt').textContent=cost+'/∞';}

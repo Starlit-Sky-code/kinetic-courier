@@ -116,6 +116,61 @@ inject = """
       runFrames(1.35);
       render();
     }
+    if(scene==='boxes'||scene==='bodyprop'){
+      const lv=currentLevel();
+      lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
+      lv.start={x:80,y:120};lv.goal={x:900,y:120,r:28};
+      lv.bodies=[
+        {x:260,y:330,w:44,h:44,mu:0.6},
+        {x:470,y:300,w:60,h:60,mu:0.2},
+        {x:690,y:340,w:44,h:44,mu:0.9}
+      ];
+      state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
+      state.settings.autoPause=false;
+      runFrames(1.0);
+      state.selBody=state.bodies[1];
+      refreshBodyList();refreshProps();
+      state.mode='run';state.running=false;syncUI();render();
+    }
+    if(scene==='boxeslope'){
+      const lv=currentLevel();
+      const th=Math.atan2(300,800);
+      lv.terrain=[{a:{x:0,y:220},b:{x:800,y:520}},{a:{x:800,y:520},b:{x:960,y:520}}];
+      lv.start={x:60,y:120};lv.goal={x:920,y:470,r:28};
+      const put=(x,mu)=>{const sy=220+x*300/800;return {x:x+20*Math.sin(th),y:sy-20*Math.cos(th),w:40,h:40,angle:th,mu};};
+      lv.bodies=[put(220,0.9),put(420,0.45),put(620,0.05)];
+      state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
+      state.settings.autoPause=false;
+      state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
+      let tt2=1;for(let i=0;i<84;i++){tt2+=1000/60;loop(tt2);}
+      state.running=false;state.selBody=state.bodies[2];
+      refreshBodyList();refreshProps();syncUI();render();
+    }
+    if(scene==='place'){
+      /* 真点一遍：选「放置方块」→ 在画布上点三下 → 跑一会儿 */
+      const cvEl=document.getElementById('cv');
+      const rr=cvEl.getBoundingClientRect();
+      const pe=(type,x,y)=>{const e=new PointerEvent(type,{clientX:rr.left+x*rr.width/960,clientY:rr.top+y*rr.height/600,bubbles:true,pointerId:1});cvEl.dispatchEvent(e);};
+      const card=document.querySelector('#partsBody .card');
+      if(card)card.click();
+      [[200,430],[380,420],[560,440]].forEach(function(p){pe('pointerdown',p[0],p[1]);pe('pointerup',p[0],p[1]);});
+      state.settings.autoPause=false;
+      state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
+      let tt=1;for(let i=0;i<90;i++){tt+=1000/60;loop(tt);}
+      state.running=false;state.mode='edit';refreshBodyList();refreshProps();syncUI();render();
+    }
+    if(scene==='sandbox'){
+      state.devMode=true;
+      const lv=currentLevel();
+      lv.terrain=[{a:{x:0,y:540},b:{x:960,y:540}}];
+      lv.bodies=[{x:300,y:480,w:44,h:44,mu:0.35},{x:520,y:460,w:60,h:60,mu:0.5}];
+      state.parts=[];
+      state.parts.push({type:'ramp',a:{x:120,y:300},b:{x:280,y:470},cost:40,cd:0});
+      state.parts.push({type:'rope',a:{x:400,y:200},b:{x:520,y:440},cost:20,cd:0});
+      state.settings.autoPause=false;
+      resetBall();state.selected=null;state.selBody=null;
+      refreshBodyList();refreshDevUI();syncEditorUI();syncUI();render();
+    }
     if(q.get('tab')){ try{ document.querySelector('.tab[data-panel="'+q.get('tab')+'"]').click(); tabRailSync(true); }catch(e){} }
     if(q.get('level')){
       try{ state.devMode=true; loadLevel(+q.get('level')-1); state.selected=null; refreshProps(); syncUI(); render(); }catch(e){}
@@ -150,7 +205,7 @@ inject = """
         const m=aiBubble('me');aiText(m,'这道斜面弹簧题怎么做？');
         const b2=aiBubble('bot');
         const ans=document.createElement('div');ans.className='ai-text';b2.appendChild(ans);
-        ans.textContent='1. **受力分解**：重力 \\(G=mg=20\\,\\text{N}\\)，沿斜面分量 \\(G_x=12\\text{N}\\)。\n\n2. **弹簧性质**：只能是压力，沿斜面向上 \\(N=16+F\\)。\n\n3. **选项判断**：\n- **A** 物块受 4 个力，错误\n- **B** \\(F\\ge 8\\text{N}\\)，不一定等于 8N，错误';
+        ans.textContent='1. **受力分解**：重力 \\(G=mg=20\\,\\text{N}\\)，沿斜面分量 \\(G_x=12\\text{N}\\)。\\n\\n2. **弹簧性质**：只能是压力，沿斜面向上 \\(N=16+F\\)。\\n\\n3. **选项判断**：\\n- **A** 物块受 4 个力，错误\\n- **B** \\(F\\ge 8\\text{N}\\)，不一定等于 8N，错误';
         ans.innerHTML=aiFormat(ans.textContent);
         const tag=document.createElement('div');tag.className='ai-build';tag.textContent='已在左侧建模：斜面弹簧平衡';
         b2.appendChild(tag);
@@ -168,7 +223,18 @@ inject = """
 html = html.replace('</body>', inject + '</body>')
 open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(html)
 PY
-PROF="$(mktemp -d /tmp/ffprof.XXXXXX)"
-timeout 90 firefox --headless --profile "$PROF" --window-size="${SIZE/x/,}" --screenshot="$PWD/$OUT" "file://$DIR/index.html${QS}" >/dev/null 2>&1 || true
+W="${SIZE%x*}"; HG="${SIZE#*x}"
+CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+PROF="$(mktemp -d /tmp/kcprof.XXXXXX)"
+if [ -n "$CHROME" ]; then
+  timeout 90 "$CHROME" --headless=new --disable-gpu --no-sandbox --hide-scrollbars \
+    --user-data-dir="$PROF" --window-size="$W,$HG" --force-device-scale-factor=1 \
+    --screenshot="$PWD/$OUT" \
+    "file://$DIR/index.html${QS}" >/dev/null 2>&1 || true
+elif command -v firefox >/dev/null; then
+  timeout 90 firefox --headless --profile "$PROF" --window-size="$W,$HG" \
+    --screenshot="$PWD/$OUT" "file://$DIR/index.html${QS}" >/dev/null 2>&1 || true
+fi
 rm -rf "$PROF"
+[ -f "$OUT" ] || echo "截图失败：没有可用浏览器" >&2
 echo "$OUT"

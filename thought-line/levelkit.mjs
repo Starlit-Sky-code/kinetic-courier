@@ -107,7 +107,8 @@ function loadInto(app, level) {
     a: { ...p.a }, b: { ...p.b }, fixed: true, cost: 0, cd: 0,
   }));
   app.state.parts.forEach((p) => { if (p.motion) app.eval('partSyncOrigin(' + JSON.stringify(p) + ')'); });
-  app.state.devMode = true;
+  /* 开发者模式现在=沙盒（不判终点）；这里要的是"能不能跑到终点"，所以不能开 */
+  app.state.devMode = false;
   app.state.mode = 'edit';
   const b = level.defaultBall || {};
   app.state.ball.material = b.material || 'plastic';

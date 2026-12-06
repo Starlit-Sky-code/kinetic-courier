@@ -250,7 +250,8 @@ console.log('\n\x1b[1m== 玩法回归（内置关卡可通关） ==\x1b[0m');
 
 function playLevel(li, parts, maxSec) {
   app.loadLevel(li);
-  app.state.devMode = true;           // 测试里忽略预算
+  /* 这里不能借用 devMode 来"忽略预算"：开发者模式现在等于沙盒（不判终点）。
+     而且测试是直接置 mode='run'，本来就不走 startRun 的预算检查。 */
   app.state.parts = [];
   for (const [type, a, b, extra] of parts) {
     const def = app.COMPONENTS[type];
@@ -836,6 +837,79 @@ test('方块：可以放多个，各自摩擦系数独立', () => {
   ok(a3.state.bodies.length === 3, `方块数量不对 ${a3.state.bodies.length}`);
   ok(a3.state.bodies[1].mu === 0.1 && a3.state.bodies[2].w === 30, '每个方块的尺寸/摩擦没独立保存');
   return '3 个方块，参数各自独立';
+});
+
+test('方块受力：同一斜面上每块单独算 N / f / a', () => {
+  const a3 = loadApp();
+  const th = Math.atan2(400, 900);           /* 斜面 23.96° */
+  const sin = Math.sin(th), cos = Math.cos(th);
+  a3.state.allLevels = [{
+    name: 'statics', budget: 9999, refCost: 9999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 60, y: 60 }, goal: { x: 950, y: 950, r: 5 },
+    terrain: [{ a: { x: 0, y: 200 }, b: { x: 900, y: 600 } }],
+    bodies: [
+      /* 贴着斜面放：中心 = 面上一点 + 法线 × 半高 */
+      { x: 250 + 20 * sin, y: (200 + 250 * 400 / 900) - 20 * cos, w: 40, h: 40, angle: th, mu: 0.8 },
+      { x: 450 + 20 * sin, y: (200 + 450 * 400 / 900) - 20 * cos, w: 40, h: 40, angle: th, mu: 0.1 },
+    ],
+  }];
+  a3.state.li = 0; a3.state.learnOn = false; a3.state.parts = []; a3.state.devMode = true;
+  a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
+  a3.state.mode = 'run';
+  for (let i = 0; i < 240; i++) a3.eval('physicsStep(1/240)');
+  const s0 = a3.eval('bodyStatics(state.bodies[0])');
+  const s1 = a3.eval('bodyStatics(state.bodies[1])');
+  near(s0.theta, th * 180 / Math.PI, 3, '倾角算错了');
+  near(s0.N, 1500 * cos, 60, 'N = mg·cosθ');
+  ok(!s0.slide && s0.a < 1, `μ=0.8 应该静止，实际 a=${s0.a.toFixed(1)}`);
+  near(s0.f, 1500 * sin, 40, '静摩擦 f = mg·sinθ');
+  ok(s1.slide, `μ=0.1 应该下滑，实际 a=${s1.a.toFixed(1)}`);
+  near(s1.a, 1500 * (sin - 0.1 * cos), 60, 'a = g(sinθ − μcosθ)');
+  ok(s0.N > s1.N - 1 && Math.abs(s0.f - s1.f) > 100, '两块受力没有分别计算');
+  return `静止块 a=0 · 滑动块 a=${s1.a.toFixed(0)} · N=${s0.N.toFixed(0)}`;
+});
+
+test('开发者模式（沙盒）不判定终点，关掉后才结算', () => {
+  const a3 = loadApp();
+  const lv = {
+    name: 'sandbox', budget: 9999, refCost: 999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 300, y: 300 }, goal: { x: 300, y: 300, r: 40 },
+    terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }], bodies: [],
+  };
+  a3.state.allLevels = [lv]; a3.state.li = 0; a3.state.learnOn = false;
+  a3.state.parts = []; a3.state.devMode = true;
+  a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
+  a3.state.mode = 'run'; a3.state.running = true;
+  for (let i = 0; i < 30; i++) a3.eval('stepSimulation(1/60)');
+  ok(a3.state.mode === 'run', `开发者模式不该结算，结果 mode=${a3.state.mode}`);
+  /* 关掉开发者模式，把球放回终点上 → 应该立刻送达 */
+  a3.state.devMode = false;
+  a3.eval('resetBall()');
+  a3.state.mode = 'run'; a3.state.running = true;
+  a3.eval('stepSimulation(1/60)');
+  ok(a3.state.mode === 'done', `关掉后应该结算，结果 mode=${a3.state.mode}`);
+  return '沙盒不判终点，常规模式正常送达';
+});
+
+test('方块：画布放置多块 + 撤销 / 重做', () => {
+  setLevel({ terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }] });
+  app.state.devMode = false;
+  app.pushUndo();
+  const b1 = app.addBodyAt(200, 470);
+  const b2 = app.addBodyAt(420, 470);
+  ok(app.state.bodies.length === 2, `放置后应有 2 块，实际 ${app.state.bodies.length}`);
+  ok(b1 !== b2 && b1.mu === b2.mu, '两块应该是独立对象');
+  app.state.mode = 'run'; app.state.running = true;
+  run(0.8);
+  ok(!app.bodyStatics(b1).air && !app.bodyStatics(b2).air, '两块都应该落到地面上');
+  app.undo();
+  ok(app.state.bodies.length === 0, `撤销后应清空，实际 ${app.state.bodies.length}`);
+  app.redo();
+  ok(app.state.bodies.length === 2, `重做后应恢复 2 块，实际 ${app.state.bodies.length}`);
+  app.state.mode = 'edit'; app.state.running = false;
+  return '2 块落地，撤销/重做都对';
 });
 
 console.log('\n\x1b[1m== 性能基准 ==\x1b[0m');
