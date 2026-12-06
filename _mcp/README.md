@@ -36,5 +36,5 @@ node _mcp/selftest.mjs      # 12 项自检
       kinetic-courier:
         transport: stdio
         command: node
-        args: ['/home/azusa/项目/Kinetic Courier/_mcp/kinetic-mcp.mjs']
+        args: ['/你的/项目路径/_mcp/kinetic-mcp.mjs']
 ```

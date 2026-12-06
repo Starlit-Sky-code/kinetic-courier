@@ -158,13 +158,32 @@ docs/           README 用图
 不带浏览器也能跑：`_tests/harness.js` 用 `node:vm` + 假 DOM 加载 `app.js`，只跑物理。
 
 ```bash
-node _tests/physics.test.js          # 61 项：解析解对比、稳定性、关卡通关、曲线、菜单
+node _tests/physics.test.js          # 62 项：解析解对比、稳定性、关卡通关、曲线、菜单
 node _tests/golden.js --check        # 轨迹金标（防物理行为意外漂移）
 node _tests/bench.js _tests/baseline.app.js   # 新旧引擎 A/B 基准
 node _tests/solve.js 6               # 随机搜索某关的通关方案
-_tests/shot.sh ui "?level=6"         # 无头 Firefox 截图
+_tests/shot.sh ui "?level=6"         # 无头 Chrome 截图
+_tests/geom.sh                        # 量布局：各栏外框坐标与相邻间距
 ```
 
 ## 许可
 
-个人练习项目，代码可自由参考。
+**GNU Affero General Public License v3.0（AGPL-3.0）** —— 全文见 [LICENSE](LICENSE)。
+
+```
+力学快递 · 电磁版  (Kinetic Courier)
+Copyright (C) 2026 Starlit-Sky-code
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+```
+
+选 AGPL 而不是 MIT 的原因很实际：这个项目最容易被人**改成在线服务再关起门来卖**——
+AGPL 的第 13 条要求，谁把它跑成网站给外部用户用，就得把改过的源码同样开放。
+自己本地改、自己玩，不受任何约束。
