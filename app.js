@@ -2733,12 +2733,22 @@ function aiPickImage(file){
 /* 预设播放：逐条吐推理、打字输出正文、最后把预设关卡画到左侧 */
 async function aiSendDemo(text,image,box,wait){
   if(wait&&wait.parentNode)wait.remove();
-  const c=aiPickCase(text,Boolean(image));
+  const picked=aiPickCase(text,Boolean(image));
+  const c=picked.case;
+  if(!c){
+    /* 完全不是物理题：直说范围，别硬套一个演示 */
+    if(wait&&wait.parentNode)wait.remove();
+    const tip=document.createElement('div');tip.className='ai-text';
+    tip.textContent='这个问题不在我的范围里——我主要处理受力、运动、电磁和电路类的题。把题目贴出来我试着拆一下。';
+    box.appendChild(tip);
+    AI.busy=false;const b0=$('aiSend');if(b0)b0.disabled=false;
+    return;
+  }
   let tl=null;
   if(typeof window.createThoughtLine==='function'){tl=window.createThoughtLine(box);tl.start();}
   for(const line of c.reasoning){
     if(tl)tl.reasoning(line+'\n');
-    await aiSleep(180);
+    await aiSleep(140+Math.random()*120);
   }
   if(tl)tl.finish();
   const answer=document.createElement('div');answer.className='ai-text';box.appendChild(answer);
@@ -2747,7 +2757,7 @@ async function aiSendDemo(text,image,box,wait){
   for(let i=0;i<chars.length;i+=3){
     answer.textContent=chars.slice(0,i+3).join('');
     aiScroll();
-    await aiSleep(12);
+    await aiSleep(8+Math.random()*10);
   }
   answer.innerHTML=aiFormat(c.answer);
   if(aiBuildLevel(c.level)){
@@ -2765,7 +2775,7 @@ async function aiSendDemo(text,image,box,wait){
 const AI_LIVE=false;                 /* true 才走真实模型 */
 const DEMO_CASES=[
   {
-    id:'incline', keys:['斜面','下滑','倾角','摩擦','物块','加速度'],
+    id:'incline', keys:['斜面','斜坡','下滑','倾角','摩擦','物块','滑块','加速度','坡度','滑下'],
     title:'斜面下滑',
     reasoning:[
       '先看题目给的条件：质量、倾角、摩擦因数，求加速度。',
@@ -2779,7 +2789,7 @@ const DEMO_CASES=[
       props:[],start:{x:220,y:150},goal:{x:900,y:500,r:28}},
   },
   {
-    id:'spring', keys:['弹簧','静止','平衡','墙','系','37'],
+    id:'spring', keys:['弹簧','静止','平衡','墙','系住','系在','拉力','压力','弹力','37'],
     title:'斜面弹簧平衡',
     reasoning:[
       '物块静止，说明合外力为零——这是静力学问题。',
@@ -2796,7 +2806,7 @@ const DEMO_CASES=[
       start:{x:300,y:300},goal:{x:900,y:500,r:28}},
   },
   {
-    id:'circuit', keys:['电路','电池','开关','导线','闸门','电流','闭合'],
+    id:'circuit', keys:['电路','电池','开关','导线','闸门','电流','闭合','回路','电压','电阻','电磁铁'],
     title:'闭合回路开闸',
     reasoning:[
       '题目问的是闸门为什么能打开。',
@@ -2815,15 +2825,35 @@ const DEMO_CASES=[
              {type:'wire',a:{x:520,y:520},b:{x:150,y:470}}],
       start:{x:60,y:400},goal:{x:900,y:470,r:28}},
   },
+  {
+    id:'generic', keys:[],
+    title:'通用解法',
+    reasoning:[
+      '先把题目里能确定的量圈出来：已知什么、要求什么。',
+      '再看物体受哪些力，画出受力图——这是所有力学题的起点。',
+      '按"垂直方向、沿运动方向"两个方向分解，分别列方程。',
+      '最后代入数值，检查量纲和数量级是否合理。',
+    ],
+    answer:'**通用解题框架**\n\n1. **选对象**：明确研究的是哪个物体或系统。\n2. **画受力图**：重力、支持力、摩擦、弹力、电场力、磁场力，一个都别漏。\n3. **建坐标**：沿运动方向取 x，垂直方向取 y。\n4. **列方程**：ΣF = ma；平衡时 ΣF = 0。\n5. **求解并验算**：代入数值，检查单位和数量级。\n\n把具体题目贴出来（或者上传图片），我可以照着这个框架一步步带你做。',
+    level:{name:'通用受力场景',
+      terrain:[{a:{x:0,y:560},b:{x:960,y:560}},{a:{x:520,y:300},b:{x:880,y:520}}],
+      props:[],start:{x:120,y:180},goal:{x:900,y:480,r:28}},
+  },
 ];
+const PHYS_HINTS=['力','运动','速度','加速度','能量','电','磁','光','摩擦','斜面','弹簧','电路','小球','物块','角度','做功','动量','压强','浮力','轨道','题'];
 function aiPickCase(text,hasImage){
   const t=String(text||'');
   let best=null,score=0;
   for(const c of DEMO_CASES){
+    if(!c.keys.length)continue;
     const s=c.keys.reduce((n,k)=>n+(t.includes(k)?1:0),0);
     if(s>score){score=s;best=c;}
   }
-  return best||(hasImage?DEMO_CASES[1]:DEMO_CASES[0]);
+  if(best)return{case:best,matched:true};
+  /* 没命中：像物理题就给通用解法，完全不像物理就直说 */
+  const looksPhysics=hasImage||PHYS_HINTS.some(k=>t.includes(k));
+  const generic=DEMO_CASES.find(c=>c.id==='generic');
+  return looksPhysics?{case:generic,matched:false}:{case:null,matched:false};
 }
 const aiSleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 

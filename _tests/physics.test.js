@@ -768,17 +768,19 @@ test('AI 建模：从回答里抠出 JSON 并画到画布上', () => {
 
 test('AI 预设：关键词选到对应例题', () => {
   const a3 = loadApp();
-  ok(a3.eval("aiPickCase('物块沿斜面下滑，倾角 37', false).id") === 'incline', '斜面题没选对');
-  ok(a3.eval("aiPickCase('弹簧系在墙上，物块静止', false).id") === 'spring', '弹簧题没选对');
-  ok(a3.eval("aiPickCase('电池 开关 闭合回路 闸门', false).id") === 'circuit', '电路题没选对');
-  ok(a3.eval("aiPickCase('随便问点什么', true).id") === 'spring', '没命中时按有图兜底');
-  return '3 类 + 兜底';
+  ok(a3.eval("aiPickCase('物块沿斜面下滑，倾角 37', false).case.id") === 'incline', '斜面题没选对');
+  ok(a3.eval("aiPickCase('弹簧系在墙上，物块静止', false).case.id") === 'spring', '弹簧题没选对');
+  ok(a3.eval("aiPickCase('电池 开关 闭合回路 闸门', false).case.id") === 'circuit', '电路题没选对');
+  ok(a3.eval("aiPickCase('帮我看看这道受力题', false).case.id") === 'generic', '像物理题但没命中 → 通用解法');
+  ok(a3.eval("aiPickCase('今天天气如何', false).case") === null, '完全不像物理题 → 不硬套');
+  ok(a3.eval("aiPickCase('这张图怎么做', true).case.id") === 'generic', '带图没命中 → 通用解法');
+  return '3 类 + 通用 + 拒绝';
 });
 
 test('AI 预设：每个例题的关卡都能建起来', () => {
   const a3 = loadApp();
   a3.eval('learnEnter()');
-  for (const i of [0, 1, 2]) {
+  for (const i of [0, 1, 2, 3]) {
     const name = a3.eval(`DEMO_CASES[${i}].level.name`);
     const okBuild = a3.eval(`aiBuildLevel(DEMO_CASES[${i}].level)`);
     if (!okBuild) return `第 ${i + 1} 个例题建模失败`;
@@ -786,7 +788,7 @@ test('AI 预设：每个例题的关卡都能建起来', () => {
     ok(lv.name === name, `第 ${i + 1} 个例题关卡名不对`);
     ok((lv.terrain || []).length >= 1, `第 ${i + 1} 个例题没有地形`);
   }
-  return '3 个例题全部可建';
+  return '4 个例题全部可建';
 });
 
 console.log('\n\x1b[1m== 性能基准 ==\x1b[0m');
