@@ -438,9 +438,9 @@ test('曲线：坐标轴刻度与数据范围匹配', () => {
   const hist = app.eval('state.hist');
   ok(hist.t.length > 20, `采样点太少 ${hist.t.length}`);
   const vmax = Math.max(...hist.v), vmin = Math.min(...hist.v);
-  app.clearTextsFor('chartCv');
-  app.eval('state.chartKey="v";drawChart();');
-  const texts = app.textsFor('chartCv').map((x) => x.txt);
+  app.clearTextsFor('chartCv0');
+  app.eval('state.charts=[{y:"v",x:"t"}];_chartCss=[];renderCharts();');
+  const texts = app.textsFor('chartCv0').map((x) => x.txt);
   const nums = texts.filter((x) => /^-?[\d.]+k?$/.test(x)).map((x) => x.endsWith('k') ? parseFloat(x) * 1000 : parseFloat(x));
   ok(nums.length >= 3, `刻度数量异常: ${JSON.stringify(texts)}`);
   const [lo, mid, hi] = [nums[0], nums[1], nums[2]];
@@ -451,22 +451,38 @@ test('曲线：坐标轴刻度与数据范围匹配', () => {
   return `v∈[${vmin.toFixed(0)},${vmax.toFixed(0)}] 轴 [${lo},${hi}]`;
 });
 
-test('曲线：右栏常驻，点卡片切换系列', () => {
-  /* 曲线搬到右侧数据栏后不再折叠：点同一张卡片只是重新选中，不会收起 */
-  app.eval('closeChart()');
-  app.eval('openChart("em")');
-  const a = app.eval('state.chartKey');
-  const shownA = app.el('chartPanel').classList.contains('show');
-  ok(a === 'em' && shownA, '第一次点击未展开');
-  app.eval('openChart("em")');
-  ok(app.eval('state.chartKey') === 'em' && app.el('chartPanel').classList.contains('show'),
-    '再点同一张时曲线不应消失');
-  app.eval('openChart("gf")');
-  ok(app.eval('state.chartKey') === 'gf', '切换到另一张卡片失败');
-  const title = app.el('chartTitle').textContent;
-  ok(title === '摩擦力 f', `曲线标题没跟着切，实际「${title}」`);
-  app.eval('openChart("v")');
-  return '常驻 / 切换 正常';
+test('曲线：点卡片加一条、再点移除、可同时看多条', () => {
+  app.eval('state.charts=[{y:"v",x:"t"}];renderCharts();');
+  app.eval('toggleChart("em")');
+  ok(app.eval('state.charts.length') === 2, '没加上第二条');
+  ok(app.el('chartCard1') && !app.el('chartCard1').hidden, '第二张图没显示出来');
+  ok(app.eval('CHART_DEFS[state.charts[1].y].title') === 'F电 / F磁', '第二条不是 F电/F磁');
+  app.eval('toggleChart("em")');
+  ok(app.eval('state.charts.length') === 1, '再点同一张卡片没移除');
+  ok(app.el('chartCard1').hidden, '移除后卡片没收起');
+  app.eval('toggleChart("n");toggleChart("gf")');
+  ok(app.eval('state.charts.length') === 3, '多张叠加失败');
+  app.eval('toggleChart("n");toggleChart("gf")');   // 回到只剩 v
+  ok(app.eval('state.charts.length') === 1, '批量移除后数量不对');
+  app.eval('toggleChart("v")');                     // 最后一条不许删
+  ok(app.eval('state.charts.length') === 1, '最后一条不应被删掉');
+  return '加 / 删 / 叠加 正常';
+});
+
+test('曲线：X 轴可切换、可交换 X/Y', () => {
+  app.eval('state.charts=[{y:"n",x:"t"}];renderCharts();');
+  app.eval('cycleChartX(0)');
+  ok(app.eval('state.charts[0].x') === 'x', `X 轴切换失败：${app.eval('state.charts[0].x')}`);
+  app.eval('cycleChartX(0)');
+  ok(app.eval('state.charts[0].x') === 'y', 'X 轴第二次切换失败');
+  /* 换成 v 之后交换：N vs v → v vs N */
+  app.eval('state.charts=[{y:"n",x:"v"}];renderCharts();swapChartAxes(0)');
+  ok(app.eval('state.charts[0].y') === 'v', `交换后 Y 不对：${app.eval('state.charts[0].y')}`);
+  ok(app.eval('state.charts[0].x') === 'n', `交换后 X 不对：${app.eval('state.charts[0].x')}`);
+  /* 时间是坐标时交换不了，也不能把界面弄坏 */
+  app.eval('state.charts=[{y:"n",x:"t"}];renderCharts();swapChartAxes(0)');
+  ok(app.eval('state.charts[0].y') === 'n' && app.eval('state.charts[0].x') === 't', 'x=t 时不该交换');
+  return '切轴 / 交换 正常';
 });
 
 test('参考答案：有答案的关卡都能按答案跑通（且不超预算）', () => {

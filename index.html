@@ -92,7 +92,7 @@
 
   <!-- 右侧数据栏：点卡片 → 下面的曲线切到那个量 -->
   <aside class="data-rail" id="dataRail">
-    <div class="dr-head"><b>实时数据</b><span id="drSub">点卡片切换曲线</span></div>
+    <div class="dr-head"><b>实时数据</b><span id="drSub">点卡片加曲线 · 最多 4 条</span></div>
 
     <div class="dashboard" id="dashboard">
       <button class="dash-item" data-metric="pos" title="点击查看坐标曲线"><span class="k">坐标</span><span class="v" id="d_pos">—</span><i class="dash-tip">曲线</i></button>
@@ -103,17 +103,64 @@
       <button class="dash-item" data-metric="gf" title="点击查看摩擦力曲线"><span class="k">摩擦 f</span><span class="v" id="d_f">—</span><i class="dash-tip">曲线</i></button>
     </div>
 
-    <!-- 实时曲线：常驻，卡片切系列 -->
-    <div class="chart-panel show" id="chartPanel">
+    <!-- 实时曲线：点上面任意一张卡片就加一条，最多 4 条；每张能单独换 X 轴 -->
+    <div class="chart-stack" id="chartStack">
+    <div class="chart-card" data-i="0" id="chartCard0">
       <div class="chart-head">
-        <span class="chart-title" id="chartTitle">曲线</span>
-        <span class="chart-stat" id="chartStat"></span>
+        <span class="chart-title" id="chartTitle0">曲线</span>
+        <span class="chart-legend" id="chartLegend0"></span>
+        <span class="chart-stat" id="chartStat0"></span>
+        <button class="chart-chip" data-act="x" id="chartX0" title="点一下换 X 轴">x: t</button>
+        <button class="chart-mini" data-act="swap" id="chartSwap0" title="交换 X / Y 轴">⇄</button>
+        <button class="chart-mini" data-act="del" id="chartDel0" title="移除这张曲线">✕</button>
       </div>
-      <div class="chart-legend" id="chartLegend"></div>
       <div class="chart-plot">
-        <canvas class="chart-canvas" id="chartCv" width="640" height="420"></canvas>
-        <div class="chart-empty" id="chartEmpty">点「运行」后开始记录曲线</div>
+        <canvas class="chart-canvas" id="chartCv0" width="640" height="300"></canvas>
+        <div class="chart-empty" id="chartEmpty0">点「运行」后开始记录曲线</div>
       </div>
+    </div>
+    <div class="chart-card" hidden data-i="1" id="chartCard1">
+      <div class="chart-head">
+        <span class="chart-title" id="chartTitle1">曲线</span>
+        <span class="chart-legend" id="chartLegend1"></span>
+        <span class="chart-stat" id="chartStat1"></span>
+        <button class="chart-chip" data-act="x" id="chartX1" title="点一下换 X 轴">x: t</button>
+        <button class="chart-mini" data-act="swap" id="chartSwap1" title="交换 X / Y 轴">⇄</button>
+        <button class="chart-mini" data-act="del" id="chartDel1" title="移除这张曲线">✕</button>
+      </div>
+      <div class="chart-plot">
+        <canvas class="chart-canvas" id="chartCv1" width="640" height="300"></canvas>
+        <div class="chart-empty" id="chartEmpty1">点「运行」后开始记录曲线</div>
+      </div>
+    </div>
+    <div class="chart-card" hidden data-i="2" id="chartCard2">
+      <div class="chart-head">
+        <span class="chart-title" id="chartTitle2">曲线</span>
+        <span class="chart-legend" id="chartLegend2"></span>
+        <span class="chart-stat" id="chartStat2"></span>
+        <button class="chart-chip" data-act="x" id="chartX2" title="点一下换 X 轴">x: t</button>
+        <button class="chart-mini" data-act="swap" id="chartSwap2" title="交换 X / Y 轴">⇄</button>
+        <button class="chart-mini" data-act="del" id="chartDel2" title="移除这张曲线">✕</button>
+      </div>
+      <div class="chart-plot">
+        <canvas class="chart-canvas" id="chartCv2" width="640" height="300"></canvas>
+        <div class="chart-empty" id="chartEmpty2">点「运行」后开始记录曲线</div>
+      </div>
+    </div>
+    <div class="chart-card" hidden data-i="3" id="chartCard3">
+      <div class="chart-head">
+        <span class="chart-title" id="chartTitle3">曲线</span>
+        <span class="chart-legend" id="chartLegend3"></span>
+        <span class="chart-stat" id="chartStat3"></span>
+        <button class="chart-chip" data-act="x" id="chartX3" title="点一下换 X 轴">x: t</button>
+        <button class="chart-mini" data-act="swap" id="chartSwap3" title="交换 X / Y 轴">⇄</button>
+        <button class="chart-mini" data-act="del" id="chartDel3" title="移除这张曲线">✕</button>
+      </div>
+      <div class="chart-plot">
+        <canvas class="chart-canvas" id="chartCv3" width="640" height="300"></canvas>
+        <div class="chart-empty" id="chartEmpty3">点「运行」后开始记录曲线</div>
+      </div>
+    </div>
     </div>
 
     <!-- 图例 -->

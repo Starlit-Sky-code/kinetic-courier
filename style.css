@@ -123,20 +123,38 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .dash-tip{position:absolute;right:6px;top:50%;margin-top:-5px;font-size:8px;font-style:normal;font-family:var(--f-sans);color:var(--accent-deep);opacity:0;transition:opacity var(--dur-f) var(--ease)}
 .dashboard > .dash-item:hover .dash-tip,.dashboard > .dash-item.on .dash-tip{opacity:.75}
 
-/* 实时曲线：常驻，占满右栏剩下的高度 */
-.chart-panel{flex:1 1 auto;min-height:132px;display:none;position:relative;flex-direction:column;padding:6px 9px 7px;background:var(--bg);box-shadow:var(--sh-im);border-radius:var(--r-md)}
-.chart-panel.show{display:flex;animation:slideDown var(--dur-b) var(--ease)}
-.chart-head{display:flex;align-items:center;gap:10px;font-size:11px;min-height:18px;flex:0 0 auto}
+/* 实时曲线：可以叠好几张，每张自带 X 轴选择 */
+.chart-stack{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:7px;overflow-y:auto;scrollbar-width:thin;
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 12px),rgba(0,0,0,0));
+  mask-image:linear-gradient(#000 calc(100% - 12px),rgba(0,0,0,0))}
+.chart-stack::-webkit-scrollbar{width:5px}
+.chart-stack::-webkit-scrollbar-thumb{background:var(--dark);border-radius:3px}
+.chart-card{
+  flex:1 1 0;min-height:130px;display:flex;flex-direction:column;
+  padding:5px 8px 6px;background:var(--bg);box-shadow:var(--sh-im);border-radius:var(--r-md);
+}
+.chart-card[hidden]{display:none}
+.chart-head{display:flex;align-items:center;gap:6px;font-size:11px;min-height:20px;flex:0 0 auto}
 .chart-title{font-weight:700;color:var(--text);white-space:nowrap}
-.chart-legend{display:flex;gap:10px;color:var(--text-dim);font-family:var(--f-mono);font-size:10px;flex-wrap:wrap;flex:0 0 auto;min-height:14px}
-.chart-legend span{display:inline-flex;align-items:center;gap:4px}
-.chart-legend i{display:inline-block;width:8px;height:3px;border-radius:2px}
+.chart-legend{display:flex;gap:8px;color:var(--text-dim);font-family:var(--f-mono);font-size:9.5px;flex-wrap:nowrap;overflow:hidden}
+.chart-legend span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.chart-legend i{display:inline-block;width:7px;height:3px;border-radius:2px}
 .chart-stat{margin-left:auto;color:var(--text-dim);font-family:var(--f-mono);font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.chart-close{width:22px;height:22px;min-height:0;padding:0;border-radius:6px;font-size:11px;background:transparent;color:var(--text-mute);box-shadow:none}
-.chart-close:hover:not(:disabled){background:rgba(58,69,83,.09);box-shadow:none}
-.chart-plot{position:relative;flex:1 1 0;min-height:0;margin-top:2px}
+/* 轴切换小胶囊 */
+.chart-chip{
+  flex:0 0 auto;min-height:20px;height:20px;padding:0 7px;border-radius:6px;
+  font-size:9.5px;font-family:var(--f-mono);color:var(--text-dim);
+  background:var(--bg);box-shadow:var(--sh-rs);border:none;cursor:pointer;
+}
+.chart-chip:hover{box-shadow:var(--sh-rm);color:var(--accent-deep)}
+.chart-mini{
+  flex:0 0 auto;width:20px;height:20px;min-height:20px;padding:0;border-radius:6px;
+  font-size:10px;line-height:1;color:var(--text-mute);background:transparent;box-shadow:none;border:none;cursor:pointer;
+}
+.chart-mini:hover{background:rgba(58,69,83,.09);box-shadow:none;color:var(--text)}
+.chart-plot{position:relative;flex:1 1 0;min-height:0;margin-top:1px}
 .chart-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:8px;background:rgba(232,236,243,.6)}
-.chart-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text-mute);pointer-events:none;text-align:center;padding:0 8px}
+.chart-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--text-mute);pointer-events:none;text-align:center;padding:0 8px}
 .chart-empty.hide{display:none}
 
 /* 图例：曲线下面，按 运动 / 力学 / 场 分三组 */
@@ -610,7 +628,6 @@ button:active:not(:disabled),
 .dashboard > .dash-item.on::after{transform:scaleX(1);opacity:.9}
 
 /* 5 · 曲线面板：从上往下"展开"（clip 擦除 + 位移），不是硬切 */
-.chart-panel.show{display:flex;animation:chartIn var(--dur-med) var(--ease-out)}
 @keyframes chartIn{
   from{opacity:0;transform:translateY(-8px);clip-path:inset(0 0 100% 0 round 14px)}
   to{opacity:1;transform:none;clip-path:inset(0 0 0 0 round 14px)}
@@ -737,7 +754,8 @@ body.mode-learn .top-stats,body.mode-learn .budget-wrap{display:none}
   .stage-wrap { justify-content: center; }
   #cv { width: 100%; height: auto; aspect-ratio: 960/600; }
   .data-rail { width: 100%; min-width: 0; }
-  .chart-panel { min-height: 180px; }
+  .chart-stack { min-height: 200px; }
+  .chart-card { min-height: 180px; }
   .dock { height: auto; }
   .tab-content { min-height: 150px; }
   .dc { overflow: visible; }

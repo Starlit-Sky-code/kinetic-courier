@@ -132,6 +132,15 @@ inject = """
       refreshBodyList();refreshProps();
       state.mode='run';state.running=false;syncUI();render();
     }
+    if(scene==='charts'){
+      /* 多张曲线：跑一段 → 点三张卡片 → 其中一张换成 N-v 相图 */
+      state.settings.autoPause=false;
+      runFrames(1.6);
+      state.mode='run';state.running=false;
+      toggleChart('n');toggleChart('gf');toggleChart('em');
+      state.charts[1].x='v';
+      renderCharts();syncUI();render();
+    }
     if(scene==='belt'){
       /* 传送带和地面同一条线：拖动摩擦不同，被带走的速度也不同 */
       const lv=currentLevel();

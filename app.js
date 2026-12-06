@@ -148,7 +148,7 @@ const BUILTIN_LEVELS=[
 
 /* ============ 状态 ============ */
 const state={li:3,mode:'edit',running:false,devMode:false,parts:[],undoStack:[],redoStack:[],selected:null,selBody:null,dragBody:null,dragHandle:null,dragPart:null,drawing:null,pendingTerrain:null,editMode:'place',tool:'ramp',elapsed:0,acc:0,lastT:0,
-  stillT:0,stillPaused:false,chartKey:'v',hist:null,menuOpen:false,solutionPlay:false,
+  stillT:0,stillPaused:false,charts:[{y:'v',x:'t'}],hist:null,menuOpen:false,solutionPlay:false,
   settings:{springK:1300,beltSpeed:400,fanPower:2500,magK:MAG_K_BASE,efield:4000,gravK:8000,boostPower:1500,timeScale:1,showForces:true,showBodyForces:true,showTrail:true,showField:true,showRef:true,autoPause:true},
   customLevels:[],allLevels:[],bestMap:{},bodies:[]};
 
@@ -3040,7 +3040,7 @@ function updateDetailPanel(){
       $('d_f').textContent='—';
       refreshStatusRail();
     }
-    if(state.chartKey)drawChart();
+    drawCharts();
     return;
   }
   const ball=focusBody();if(!ball)return;
@@ -3065,7 +3065,7 @@ function updateDetailPanel(){
     if(_bodyReadT%3===0){updateBodyRows();if(state.selBody)refreshBodyLive();}
   }
   pushSample(ball,v,Ek,nS,fS,feM,fmM,fgM);
-  if(state.chartKey)drawChart();
+  drawCharts();
 }
 
 /* 采样：同一时刻只记一个点（暂停时不会灌进重复数据） */
@@ -3087,98 +3087,191 @@ const CHART_DEFS={
   em:{title:'F电 / F磁',series:[{k:'fe',c:'#3a80a0',n:'F电'},{k:'fm',c:'#b85a9e',n:'F磁'}]},
   gf:{title:'摩擦力 f',series:[{k:'f',c:'#c08018',n:'摩擦'}]},
 };
-let _chartCtx=null,_chartCss={w:0,h:0};
-function chartCtx(){if(!_chartCtx)_chartCtx=$('chartCv').getContext('2d');return _chartCtx;}
-/* 曲线位图跟着 CSS 尺寸走：右栏比原来窄得多，还用 1400×200 会糊成一片 */
-function fitChart(){
-  const cv=$('chartCv');if(!cv)return false;
+/* X 轴可选的量（都来自历史采样）；默认时间 */
+const CHART_X_AXES=['t','x','y','v','ek','n','f'];
+const AXIS_NAME={t:'t',x:'x',y:'y',v:'v',ek:'Ek',n:'N',f:'f'};
+const KEY2METRIC={x:'pos',y:'pos',v:'v',ek:'ek',n:'n',f:'gf'};
+const CHART_MAX=4;
+let _chartCtx=[],_chartCss=[];
+
+function chartCtxAt(i){
+  if(!_chartCtx[i]){const cv=$('chartCv'+i);if(!cv)return null;_chartCtx[i]=cv.getContext('2d');}
+  return _chartCtx[i];
+}
+/* 每张曲线画布的位图跟着它自己的 CSS 尺寸走 */
+function fitChartAt(i){
+  const cv=$('chartCv'+i);if(!cv)return null;
   const rect=cv.getBoundingClientRect();
-  if(rect.width<60||rect.height<50)return false;
+  if(rect.width<60||rect.height<40)return null;
   const w=Math.round(rect.width),h=Math.round(rect.height);
   const px=Math.round(w*DPR),py=Math.round(h*DPR);
-  _chartCss={w,h};
+  _chartCss[i]={w,h};
   if(cv.width!==px||cv.height!==py){cv.width=px;cv.height=py;}
-  const c=chartCtx();c.setTransform(px/w,0,0,px/w,0,0);
-  return true;
+  const c=chartCtxAt(i);if(!c)return null;
+  c.setTransform(px/w,0,0,px/w,0,0);
+  return c;
 }
-function openChart(key){
+function fitChart(){for(let i=0;i<CHART_MAX;i++)fitChartAt(i);}
+
+/* ---- 曲线上要展示哪几个量：点一张卡片加一条，再点同一张移除 ---- */
+function toggleChart(key){
   if(!CHART_DEFS[key])return;
-  state.chartKey=key;
-  $('chartPanel').classList.add('show');
-  document.querySelectorAll('#dashboard .dash-item').forEach(b=>b.classList.toggle('on',b.dataset.metric===key));
-  const d=CHART_DEFS[key];
-  $('chartTitle').textContent=d.title;
-  $('chartLegend').innerHTML=d.series.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('');
-  fitChart();
-  drawChart();
+  const idx=state.charts.findIndex(c=>c.y===key);
+  if(idx>=0){
+    if(state.charts.length<=1){toast('至少留一条曲线，点「⇄」可以换轴');return;}
+    state.charts.splice(idx,1);
+  }else{
+    if(state.charts.length>=CHART_MAX){
+      state.charts.shift();
+      toast('最多同时看 '+CHART_MAX+' 条，最早的那条被顶掉了');
+    }
+    state.charts.push({y:key,x:'t'});
+  }
+  renderCharts();
 }
+/* 旧名字留着：外部脚本/测试还在调 */
+function openChart(key){toggleChart(key);}
 function closeChart(){
-  state.chartKey=null;
-  const panel=$('chartPanel');if(panel)panel.classList.remove('show');
-  document.querySelectorAll('#dashboard .dash-item').forEach(b=>b.classList.remove('on'));
+  state.charts=[{y:'v',x:'t'}];
+  renderCharts();
 }
-/* 10 秒滑动窗口折线图 */
-function drawChart(){
-  const cv=$('chartCv');if(!cv)return;
-  const def=CHART_DEFS[state.chartKey];if(!def)return;
-  if(!_chartCss.w&&!fitChart())return;
-  const c=chartCtx(),w=_chartCss.w,h=_chartCss.h;
+function cycleChartX(i){
+  const ch=state.charts[i];if(!ch)return;
+  const k=CHART_X_AXES.indexOf(ch.x);
+  ch.x=CHART_X_AXES[(k+1)%CHART_X_AXES.length];
+  renderCharts();
+}
+function swapChartAxes(i){
+  const ch=state.charts[i];if(!ch)return;
+  const def=CHART_DEFS[ch.y];if(!def)return;
+  if(def.series.length!==1){toast('这条曲线有两条线，换不了轴');return;}
+  const ny=KEY2METRIC[ch.x];
+  if(!ny){toast('X 轴是时间，先把 X 换成某个量再交换');return;}
+  if(ny===ch.y){toast('X 和 Y 是同一个量，换不换一样');return;}
+  const oldX=def.series[0].k;
+  ch.y=ny;ch.x=oldX;
+  renderCharts();
+}
+function renderCharts(){
+  const charts=state.charts||[];
+  for(let i=0;i<CHART_MAX;i++){
+    const card=$('chartCard'+i);if(!card)continue;
+    const ch=charts[i];
+    if(!ch){card.hidden=true;continue;}
+    card.hidden=false;
+    const def=CHART_DEFS[ch.y];if(!def)continue;
+    $('chartTitle'+i).textContent=def.title;
+    const xb=$('chartX'+i);
+    if(xb)xb.textContent='x: '+AXIS_NAME[ch.x];
+    const lg=$('chartLegend'+i);
+    if(lg){
+      /* 单系列的图，标题已经写了量名，再列一遍图例只是占地方 */
+      lg.innerHTML=def.series.length>1
+        ?def.series.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')
+        :'';
+    }
+  }
+  document.querySelectorAll('#dashboard .dash-item').forEach(b=>{
+    b.classList.toggle('on',charts.some(c=>c.y===b.dataset.metric));
+  });
+  _chartCss=[];          /* 增删曲线会改卡片高度，尺寸缓存作废 */
+  drawCharts();
+}
+
+function drawCharts(){
+  const charts=state.charts||[];
+  for(let i=0;i<CHART_MAX;i++)drawChartAt(i);
+}
+
+/* 一张图：X 轴可以是时间，也可以是任意一个量（v-N、N-x 这种相图） */
+function drawChartAt(i){
+  const ch=(state.charts||[])[i];if(!ch)return;
+  const cv=$('chartCv'+i);if(!cv)return;
+  const def=CHART_DEFS[ch.y];if(!def)return;
+  if(!_chartCss[i])fitChartAt(i);   /* 每帧量 4 次 rect 太浪费，只在缓存失效时量 */
+  if(!_chartCss[i])_chartCss[i]={w:cv.width||640,h:cv.height||300};
+  const c=chartCtxAt(i);if(!c)return;
+  const w=_chartCss[i].w,h=_chartCss[i].h;
   c.clearRect(0,0,w,h);
   const hist=state.hist;
   const PADL=40,PADR=12,PADT=10,PADB=18;
   const iw=w-PADL-PADR,ih=h-PADT-PADB;
-  const tEnd=hist&&hist.t.length?hist.t[hist.t.length-1]:0;
-  const t0=Math.max(0,tEnd-CHART_WINDOW),t1=Math.max(tEnd,t0+.5);
-  let i0=0;if(hist)while(i0<hist.t.length&&hist.t[i0]<t0)i0++;
-  const n=hist?hist.t.length-i0:0;
-  $('chartEmpty').classList.toggle('hide',n>1);
-  /* 纵轴范围 */
-  let lo=Infinity,hi=-Infinity;
-  if(hist)for(const s of def.series)for(let i=i0;i<hist.t.length;i++){const v=hist[s.k][i];if(v<lo)lo=v;if(v>hi)hi=v;}
-  if(!isFinite(lo)){lo=0;hi=1;}
-  if(hi-lo<1e-6){const m=Math.max(1,Math.abs(hi)*.5);lo-=m;hi+=m;}
-  const padV=(hi-lo)*.12;lo-=padV;hi+=padV;
-  const X=t=>PADL+(t-t0)/(t1-t0)*iw;
-  const Y=v=>PADT+ih-(v-lo)/(hi-lo)*ih;
-  /* 网格与刻度 */
-  c.save();c.strokeStyle='rgba(163,177,198,.45)';c.lineWidth=1;c.font='10px '+bodyFont();c.fillStyle=C.textDim;c.textAlign='right';c.textBaseline='middle';
-  for(let i=0;i<=2;i++){
-    const val=lo+(hi-lo)*(i/2),y=Math.round(Y(val))+.5;
+  const tArr=(hist&&hist.t)||[];
+  const n=tArr.length;
+  /* 只取最近 CHART_WINDOW 秒的采样点 */
+  let i0=0;
+  if(n){const tEnd=tArr[n-1],t0=Math.max(0,tEnd-CHART_WINDOW);while(i0<n&&tArr[i0]<t0)i0++;}
+  const cnt=n-i0;
+  const xk=ch.x;
+  const emptyEl=$('chartEmpty'+i);
+  if(emptyEl)emptyEl.classList.toggle('hide',cnt>1);
+  /* 范围 */
+  let xlo=Infinity,xhi=-Infinity,ylo=Infinity,yhi=-Infinity;
+  if(cnt>0){
+    for(let k=i0;k<n;k++){
+      const xv=hist[xk]?hist[xk][k]:0;
+      if(xv<xlo)xlo=xv;if(xv>xhi)xhi=xv;
+      for(const sr of def.series){const yv=hist[sr.k]?hist[sr.k][k]:0;if(yv<ylo)ylo=yv;if(yv>yhi)yhi=yv;}
+    }
+  }
+  if(!isFinite(xlo)){xlo=0;xhi=1;}
+  if(!isFinite(ylo)){ylo=0;yhi=1;}
+  if(xhi-xlo<1e-6){const m=Math.max(1,Math.abs(xhi)*.5);xlo-=m;xhi+=m;}
+  if(yhi-ylo<1e-6){const m=Math.max(1,Math.abs(yhi)*.5);ylo-=m;yhi+=m;}
+  const px=(xhi-xlo)*.06,py=(yhi-ylo)*.10;
+  xlo-=px;xhi+=px;ylo-=py;yhi+=py;
+  const X=v=>PADL+(v-xlo)/(xhi-xlo)*iw;
+  const Y=v=>PADT+ih-(v-ylo)/(yhi-ylo)*ih;
+  /* 网格 + 刻度 */
+  c.save();
+  c.strokeStyle='rgba(163,177,198,.45)';c.lineWidth=1;
+  c.font='10px '+bodyFont();c.fillStyle=C.textDim;c.textAlign='right';c.textBaseline='middle';
+  for(let k=0;k<=2;k++){
+    const val=ylo+(yhi-ylo)*(k/2),y=Math.round(Y(val))+.5;
     c.beginPath();c.moveTo(PADL,y);c.lineTo(w-PADR,y);c.stroke();
     c.fillText(fmtTick(val),PADL-7,y);
   }
   c.textAlign='center';c.textBaseline='top';
-  for(let i=0;i<=4;i++){
-    const t=t0+(t1-t0)*(i/4),x=Math.round(X(t))+.5;
+  const xTicks=4;
+  for(let k=0;k<=xTicks;k++){
+    const val=xlo+(xhi-xlo)*(k/xTicks),x=Math.round(X(val))+.5;
     c.strokeStyle='rgba(163,177,198,.22)';c.beginPath();c.moveTo(x,PADT);c.lineTo(x,PADT+ih);c.stroke();
-    if(n>1){   /* 没有数据时不画时间刻度，只留"开始记录"提示 */
+    if(cnt>1){
       c.fillStyle=C.textMute||C.textDim;
-      const back=t1-t;
-      c.fillText(i===4?'现在':(back<0.05?'0s':`-${back.toFixed(1)}s`),x,PADT+ih+5);
+      let lab;
+      if(xk==='t'){const back=xhi-val;lab=(k===xTicks)?'现在':(back<0.05?'0s':`-${back.toFixed(1)}s`);}
+      else lab=fmtTick(val);
+      c.fillText(lab,x,PADT+ih+5);
     }
   }
   c.restore();
   /* 折线 */
-  if(n>1){
-    for(const s of def.series){
-      c.save();c.strokeStyle=s.c;c.lineWidth=2;c.lineJoin='round';c.lineCap='round';
+  if(cnt>1){
+    for(const sr of def.series){
+      c.save();c.strokeStyle=sr.c;c.lineWidth=2;c.lineJoin='round';c.lineCap='round';
       c.beginPath();
-      for(let i=i0;i<hist.t.length;i++){
-        const x=X(hist.t[i]),y=Y(hist[s.k][i]);
-        if(i===i0)c.moveTo(x,y);else c.lineTo(x,y);
+      for(let k=i0;k<n;k++){
+        const xv=X(hist[xk]?hist[xk][k]:0),yv=Y(hist[sr.k]?hist[sr.k][k]:0);
+        if(k===i0)c.moveTo(xv,yv);else c.lineTo(xv,yv);
       }
       c.stroke();
-      const lastI=hist.t.length-1;
-      c.beginPath();c.arc(X(hist.t[lastI]),Y(hist[s.k][lastI]),3,0,Math.PI*2);c.fillStyle=s.c;c.fill();
+      const last=n-1;
+      c.beginPath();c.arc(X(hist[xk]?hist[xk][last]:0),Y(hist[sr.k]?hist[sr.k][last]:0),3,0,Math.PI*2);
+      c.fillStyle=sr.c;c.fill();
       c.restore();
     }
   }
   /* 当前值 */
-  if(hist&&hist.t.length){
-    const last=hist.t.length-1;
-    $('chartStat').textContent=def.series.map(s=>`${s.n}=${hist[s.k][last].toFixed(0)}`).join('   ');
-  }else $('chartStat').textContent='';
+  const st=$('chartStat'+i);
+  if(st){
+    if(n){
+      const last=n-1;
+      st.textContent=def.series.map(sr=>`${sr.n}=${fmtTick(hist[sr.k]?hist[sr.k][last]:0)}`).join('  ');
+    }else st.textContent='';
+  }
 }
+/* 兼容旧调用 */
+function drawChart(){drawCharts();}
 function fmtTick(v){
   const a=Math.abs(v);
   if(a>=1000)return (v/1000).toFixed(1)+'k';
@@ -3187,10 +3280,22 @@ function fmtTick(v){
   return v.toFixed(2);
 }
 document.querySelectorAll('#dashboard .dash-item').forEach(btn=>{
-  btn.addEventListener('click',()=>openChart(btn.dataset.metric));
+  btn.addEventListener('click',()=>toggleChart(btn.dataset.metric));
 });
-/* 曲线常驻在右侧数据栏里，没有"关掉"这回事：点同一张卡片只是换系列 */
-if($('chartClose'))$('chartClose').addEventListener('click',closeChart);
+/* 图上的小按钮：换 X 轴 / 交换轴 / 关掉这张 */
+if($('chartStack')){
+  $('chartStack').addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    const card=b.closest('.chart-card');if(!card)return;
+    const i=+card.dataset.i;
+    if(b.dataset.act==='x')cycleChartX(i);
+    else if(b.dataset.act==='swap')swapChartAxes(i);
+    else if(b.dataset.act==='del'){
+      if(state.charts.length<=1){toast('至少留一条曲线');return;}
+      state.charts.splice(i,1);renderCharts();
+    }
+  });
+}
 
 function syncUI(){
   const lv=currentLevel();$('lvName').textContent=lv.name;
@@ -3715,8 +3820,7 @@ function relayout(){
   if(_relayoutRaf)return;
   _relayoutRaf=requestAnimationFrame(()=>{
     _relayoutRaf=0;
-    layoutFrame();fitCanvas();fitChart();
-    if(state.chartKey)drawChart();
+    layoutFrame();fitCanvas();fitChart();drawCharts();
     tabRailSync(true);
   });
 }
@@ -4128,7 +4232,7 @@ function init(){
   document.querySelectorAll('.sm-list .sm-item').forEach((el,i)=>el.style.setProperty('--i',i));
   requestAnimationFrame(loop);
   openStartMenu();
-  layoutFrame();fitCanvas();openChart(state.chartKey||'v');
+  layoutFrame();fitCanvas();renderCharts();
   tabRailSync(true);
   /* 字体/滚动条稳定后再量一次，首帧的测量常常差几像素 */
   requestAnimationFrame(()=>relayout());
