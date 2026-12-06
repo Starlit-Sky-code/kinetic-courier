@@ -50,6 +50,8 @@ function setLevel(over) {
   app.state.parts = [];
   app.state.mode = 'edit';
   app.state.running = false;
+  app.state.menuOpen = false;   /* 关掉开始菜单：菜单开着时主循环只画菜单动画、不记曲线 */
+
   app.state.ball.material = lv.defaultBall.material;
   app.state.ball.size = lv.defaultBall.size;
   resetSettings();
@@ -839,6 +841,34 @@ test('方块：可以放多个，各自摩擦系数独立', () => {
   return '3 个方块，参数各自独立';
 });
 
+test('方块之间会碰撞，且能叠着站住', () => {
+  const a3 = loadApp();
+  a3.state.allLevels = [{
+    name: 'stack', budget: 9999, refCost: 999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 80, y: 100 }, goal: { x: 900, y: 900, r: 5 },
+    terrain: [{ a: { x: 0, y: 540 }, b: { x: 960, y: 540 } }],
+    bodies: [
+      { x: 300, y: 518, w: 44, h: 44, mu: 0.5 },
+      { x: 300, y: 474, w: 44, h: 44, mu: 0.5 },
+      { x: 700, y: 518, w: 44, h: 44, mu: 0.5 },
+      { x: 704, y: 518, w: 44, h: 44, mu: 0.5 },   /* 和上一块几乎完全重叠 */
+    ],
+  }];
+  a3.state.li = 0; a3.state.learnOn = false; a3.state.parts = [];
+  a3.state.devMode = false;
+  a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
+  a3.state.mode = 'run';
+  for (let i = 0; i < 240; i++) a3.eval('physicsStep(1/240)');
+  const bs = a3.state.bodies;
+  const gap = Math.abs(bs[3].x - bs[2].x);
+  ok(gap > 40, `两块重叠的方块没有分开：间距 ${gap.toFixed(1)}px`);
+  const topStatics = a3.eval('bodyStatics(state.bodies[1])');
+  ok(!topStatics.air, '叠在上面的方块被误判成悬空');
+  ok(topStatics.a < 1, `叠着还往下掉：a=${topStatics.a.toFixed(1)}`);
+  return `叠块支撑 N=${topStatics.N.toFixed(0)} · 叠块间距 ${gap.toFixed(0)}px`;
+});
+
 test('方块受力：同一斜面上每块单独算 N / f / a', () => {
   const a3 = loadApp();
   const th = Math.atan2(400, 900);           /* 斜面 23.96° */
@@ -860,14 +890,88 @@ test('方块受力：同一斜面上每块单独算 N / f / a', () => {
   for (let i = 0; i < 240; i++) a3.eval('physicsStep(1/240)');
   const s0 = a3.eval('bodyStatics(state.bodies[0])');
   const s1 = a3.eval('bodyStatics(state.bodies[1])');
+  const m0 = a3.eval('bodyMass(state.bodies[0])');      /* 40×40 → 1600/1936 */
   near(s0.theta, th * 180 / Math.PI, 3, '倾角算错了');
-  near(s0.N, 1500 * cos, 60, 'N = mg·cosθ');
+  near(s0.N, 1500 * m0 * cos, 60, 'N = mg·cosθ');
   ok(!s0.slide && s0.a < 1, `μ=0.8 应该静止，实际 a=${s0.a.toFixed(1)}`);
-  near(s0.f, 1500 * sin, 40, '静摩擦 f = mg·sinθ');
+  near(s0.f, 1500 * m0 * sin, 40, '静摩擦 f = mg·sinθ');
   ok(s1.slide, `μ=0.1 应该下滑，实际 a=${s1.a.toFixed(1)}`);
-  near(s1.a, 1500 * (sin - 0.1 * cos), 60, 'a = g(sinθ − μcosθ)');
-  ok(s0.N > s1.N - 1 && Math.abs(s0.f - s1.f) > 100, '两块受力没有分别计算');
+  near(s1.a, 1500 * (sin - 0.1 * cos), 60, 'a = g(sinθ − μcosθ)');   /* 加速度与质量无关 */
+  ok(Math.abs(s0.f - s1.f) > 100, '两块受力没有分别计算');
   return `静止块 a=0 · 滑动块 a=${s1.a.toFixed(0)} · N=${s0.N.toFixed(0)}`;
+});
+
+test('小球推得动方块，方块也推得动小球', () => {
+  const a3 = loadApp();
+  a3.state.allLevels = [{
+    name: 'push', budget: 9999, refCost: 9999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 120, y: 470 }, goal: { x: 950, y: 950, r: 5 },
+    terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],
+    bodies: [{ x: 280, y: 480, w: 44, h: 44, mu: 0.3 }],
+  }];
+  a3.state.li = 0; a3.state.learnOn = false; a3.state.parts = [];
+  a3.state.devMode = false;
+  a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
+  const box = a3.state.bodies[0], x0 = box.x;
+  a3.state.ball.vx = 500; a3.state.ball.vy = 0;   /* 蹭着地面水平撞过去 */
+  a3.state.mode = 'run';
+  for (let i = 0; i < 240; i++) a3.eval('physicsStep(1/240)');
+  ok(box.x > x0 + 8, `球没推动方块：方块只挪了 ${(box.x - x0).toFixed(1)}px`);
+  ok(a3.state.ball.vx < 500, '撞击后小球没有减速');
+  return `方块被推 ${(box.x - x0).toFixed(0)}px，球速 500→${a3.state.ball.vx.toFixed(0)}`;
+});
+
+test('方块怼到小球，小球会被顶飞', () => {
+  const a3 = loadApp();
+  a3.state.allLevels = [{
+    name: 'hit', budget: 9999, refCost: 9999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 500, y: 480 }, goal: { x: 950, y: 950, r: 5 },
+    terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],
+    bodies: [{ x: 300, y: 480, w: 44, h: 44, mu: 0.05 }],
+  }];
+  a3.state.li = 0; a3.state.learnOn = false; a3.state.parts = [];
+  a3.state.devMode = false;
+  a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
+  const ball = a3.state.ball, bx = ball.x;
+  a3.state.bodies[0].vx = 420;                    /* 方块横着怼过来 */
+  a3.state.mode = 'run';
+  for (let i = 0; i < 120; i++) a3.eval('physicsStep(1/240)');
+  ok(ball.x > bx + 8, `方块没顶开小球：球只挪了 ${(ball.x - bx).toFixed(1)}px`);
+  return `小球被顶出 ${(ball.x - bx).toFixed(0)}px`;
+});
+
+test('沙盒：关卡自带的装置也能选中、删除；重置会清空整块画布', () => {
+  const a3 = loadApp();
+  const lv = {
+    name: 'sand', budget: 9999, refCost: 999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 100, y: 120 }, goal: { x: 900, y: 500, r: 28 },
+    terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],
+    props: [{ type: 'ramp', a: { x: 300, y: 400 }, b: { x: 500, y: 500 } }],
+    bodies: [{ x: 700, y: 480, w: 44, h: 44, mu: 0.4 }],
+  };
+  a3.state.customLevels = [lv];        /* 走自定义关卡，免得被 refreshLevels 冲掉 */
+  a3.state.learnOn = false; a3.state.parts = [];
+  a3.state.devMode = false;
+  a3.eval('loadLevel')(a3.BUILTIN_LEVELS.length);
+  ok(a3.state.parts.length === 1 && a3.state.parts[0].fixed, '关卡自带装置没载入');
+  ok(a3.eval('hitPart')({ x: 400, y: 450 }) === null, '普通模式不该选中关卡自带装置');
+
+  /* 进沙盒：同一条斜面就变成可选、可删 */
+  a3.state.devMode = true;
+  const hit = a3.eval('hitPart')({ x: 400, y: 450 });
+  ok(hit, '沙盒里应该能选中关卡自带装置');
+  a3.eval('deletePart')(hit);
+  ok(a3.state.parts.length === 0, '沙盒里删不掉关卡自带装置');
+
+  /* 重置 = 清空地形 / 装置 / 方块 */
+  a3.eval('clearSandbox')();
+  ok(a3.currentLevel().terrain.length === 0, '沙盒清空后还有地形');
+  ok(a3.state.parts.length === 0, '沙盒清空后还有装置');
+  ok(a3.state.bodies.length === 0, '沙盒清空后还有方块');
+  return '可选可删，重置即清空';
 });
 
 test('开发者模式（沙盒）不判定终点，关掉后才结算', () => {

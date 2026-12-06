@@ -152,9 +152,10 @@ function loadApp(appPath) {
     'applyMagnetForces', 'applyEFieldForces', 'applyGravityForces',
     'applyBoosterForces', 'applyFanForces', 'checkPortals', 'applyPoleForce',
     'loop', 'render', 'stepOnce', 'updateDetailPanel', 'syncUI', 'refreshProps',
-    'stepSimulation', 'bodyStatics', 'bodyAdvice', 'bodyName', 'bodyNorm',
+    'stepSimulation', 'bodyStatics', 'bodyAdvice', 'bodyName', 'bodyNorm', 'bodyMass',
     'syncBodiesFromLevel', 'resetBodies', 'addBodyAt', 'deleteBody',
     'pushUndo', 'undo', 'redo', 'refreshBodyList', 'hitBody', 'worldSnapshot',
+    'deletePart', 'clearSandbox', 'hitPart',
   ];
   const expr = '({' + names.map((n) => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(',') +
     ',G,DT,W,H,MAX_SUBSTEP,COMPONENTS,BUILTIN_LEVELS,MAG_RANGE,MAG_C,MAG_K_BASE,EFIELD_HALF,EFIELD_BUFFER,EFIELD_MIN_LEN,GRAV_C,BOOSTER_RANGE,PORTAL_RADIUS,PORTAL_CD,FAN_RANGE,MAX_LEN,MIN_LEN,BALL_MATERIALS,BALL_SIZES,ARROW_MAX_LEN})';

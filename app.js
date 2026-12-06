@@ -594,25 +594,33 @@ function collideBodySeg(b,s,dt){
 }
 /* 支撑面探测：不依赖碰撞求解器"这一帧有没有接触"（它会一步接触一步悬空地抖），
    而是几何地找"贴着脚下"的那条线段，返回向外法线。 */
+function supportFromEdge(b,cs,s,best){
+  const cen=segSignedAt(b,s);
+  if(!cen)return best;                        /* 方块中心不在这条边的跨度内 */
+  const dx=s.b.x-s.a.x,dy=s.b.y-s.a.y,L=Math.hypot(dx,dy)||1;
+  let nx=-dy/L,ny=dx/L;
+  if(cen.sd<0){nx=-nx;ny=-ny;}                /* 法线指向方块所在的那一侧 */
+  if(ny>-0.2)return best;                     /* 只认从下往上的支撑，侧墙不算 */
+  for(let k=0;k<4;k++){
+    const c=cs[k];
+    const cp=closestOnSeg(c.x,c.y,s.a.x,s.a.y,s.b.x,s.b.y);
+    const d=Math.hypot(c.x-cp.x,c.y-cp.y);
+    if(d>2)continue;
+    if(!best||d<best.pen)best={pen:d,nx:nx,ny:ny};
+  }
+  return best;
+}
 function bodySupport(b,segs){
-  const list=segs||getSegments();
   const cs=boxCorners(b);
   let best=null;
-  for(let i=0;i<list.length;i++){
-    const s=list[i];
-    const cen=segSignedAt(b,s);
-    if(!cen)continue;                           /* 方块中心不在这条线段的跨度内 */
-    const dx=s.b.x-s.a.x,dy=s.b.y-s.a.y,L=Math.hypot(dx,dy)||1;
-    let nx=-dy/L,ny=dx/L;
-    if(cen.sd<0){nx=-nx;ny=-ny;}                /* 法线指向方块所在的那一侧 */
-    if(ny>-0.2)continue;                        /* 只认从下往上的支撑，侧墙不算 */
-    for(let k=0;k<4;k++){
-      const c=cs[k];
-      const cp=closestOnSeg(c.x,c.y,s.a.x,s.a.y,s.b.x,s.b.y);
-      const d=Math.hypot(c.x-cp.x,c.y-cp.y);
-      if(d>2)continue;                          /* 只认 2px 内"贴着"的角点 */
-      if(!best||d<best.pen)best={pen:d,nx:nx,ny:ny};
-    }
+  const list=segs||getSegments();
+  for(let i=0;i<list.length;i++)best=supportFromEdge(b,cs,list[i],best);
+  /* 别的方块顶面也算支撑面：叠在一起时上面那块不该被当成"悬空" */
+  const others=state.bodies||[];
+  for(let i=0;i<others.length;i++){
+    const o=others[i];if(o===b)continue;
+    const oc=boxCorners(o);
+    for(let k=0;k<4;k++)best=supportFromEdge(b,cs,{a:oc[k],b:oc[(k+1)%4]},best);
   }
   return best;
 }
@@ -622,7 +630,7 @@ function bodySupport(b,segs){
    注意：这是重力+支撑的静力分析，球和绳的额外推挤不并入（球几乎无质量、绳只在该块被拴上时才拉）。 */
 function bodyStatics(b,segs){
   const mu=(b.mu==null?BODY_DEFAULT.mu:b.mu);
-  const mg=G;                                  /* 方块质量固定 1，受力按 1 计 */
+  const mg=G*bodyMass(b);                      /* 方块质量按面积折算（44×44 = 1），和球同量级 */
   const sup=bodySupport(b,segs);
   if(!sup){
     return {air:true,mg:mg,N:0,f:0,a:G,net:mg,theta:0,tanT:0,mu:mu,vt:0,slide:true,tx:0,ty:1,gt:G};
@@ -636,14 +644,15 @@ function bodyStatics(b,segs){
   const tx=ny,ty=-nx;                          /* 切向基：与法线垂直 */
   const gt=mg*ty;                              /* 重力在切向的分量（带符号） */
   const fmax=mu*N;
+  const m=bodyMass(b);
   const vt=b.vx*tx+b.vy*ty;                    /* 切向速度 */
   let f=0,a=0;
   if(Math.abs(vt)>6){                          /* 已经在滑：动摩擦，方向与速度相反 */
-    f=fmax;a=(gt-Math.sign(vt)*fmax);
+    f=fmax;a=(gt-Math.sign(vt)*fmax)/m;
   }else if(Math.abs(gt)<=fmax){                /* 静摩擦顶得住：不动 */
     f=Math.abs(gt);a=0;
   }else{                                       /* 超过最大静摩擦：开始下滑 */
-    f=fmax;a=gt-Math.sign(gt)*fmax;
+    f=fmax;a=(gt-Math.sign(gt)*fmax)/m;
   }
   return {air:false,mg:mg,N:N,f:f,a:Math.abs(a),net:Math.abs(a),theta:theta,tanT:tanT,mu:mu,vt:vt,slide:Math.abs(a)>1,tx:tx,ty:ty,gt:gt,nx:nx,ny:ny};
 }
@@ -674,8 +683,11 @@ function stepBodies(dt,segs){
     if(b.y>H+200){b.vx=0;b.vy=0;b.y=H+200;}
   }
 }
-/* 小球 vs 方块：球心变换到方块局部坐标，夹到 AABB 上求最近点 */
-function collideBallBody(ball,b){
+/* 小球 vs 方块：两边都是动态刚体，冲量与位置修正按质量分配。
+   小球和方块是同一量级的东西（44×44 的方块质量 ≈ 1，和塑料中球相当），
+   所以球能推动方块、方块也能把球顶开；方块只平移不转，接触点的相对速度就是两者速度差。 */
+function bodyMass(b){return Math.max(0.25,(b.w||44)*(b.h||44)/1936);}   /* 44×44 = 1 */
+function collideBallBody(ball,b,dt){
   const hw=b.w/2,hh=b.h/2,a=b.angle||0;
   const ca=Math.cos(-a),sa=Math.sin(-a);
   const rx=ball.x-b.x,ry=ball.y-b.y;
@@ -691,11 +703,81 @@ function collideBallBody(ball,b){
   }else{nx=dx/d;ny=dy/d;}
   const wx=nx*Math.cos(a)-ny*Math.sin(a),wy=nx*Math.sin(a)+ny*Math.cos(a);
   const pen=ball.r-d;
-  ball.x+=wx*pen;ball.y+=wy*pen;
-  const vn=ball.vx*wx+ball.vy*wy;
-  if(vn<0){ball.vx-=vn*wx;ball.vy-=vn*wy;}
-  ball.contacts.push({nx:wx,ny:wy,tx:-wy,ty:wx,N:0,fric:0,vt:0,vn:0,type:'box',mu:(b.mu==null?0.35:b.mu),label:'方块'});
+  const m1=ball.mass||1,m2=bodyMass(b);
+  const w1=1/m1,w2=1/m2,sum=w1+w2;
+  const mu=(b.mu==null?BODY_DEFAULT.mu:b.mu);
+  const tx=-wy,ty=wx;
+  /* 1) 先按逆质量把重叠推开：谁轻谁让得多 */
+  ball.x+=wx*pen*w1/sum;ball.y+=wy*pen*w1/sum;
+  b.x-=wx*pen*w2/sum;b.y-=wy*pen*w2/sum;
+  /* 2) 相对速度 → 法向冲量（带恢复系数）+ 切向摩擦冲量 */
+  const bvx=b.vx||0,bvy=b.vy||0;
+  const rvx=ball.vx-bvx,rvy=ball.vy-bvy;
+  const vn=rvx*wx+rvy*wy;
+  if(vn<0){
+    const e=(vn<-MIN_BOUNCE_V)?Math.max(0,ball.bounce)*.8:0;  /* 慢速接触不弹，免得静止时抖 */
+    const j=-(1+e)*vn/sum;
+    ball.vx+=wx*j*w1;ball.vy+=wy*j*w1;
+    b.vx=bvx-wx*j*w2;b.vy=bvy-wy*j*w2;
+    let jt=-(rvx*tx+rvy*ty)/sum;
+    const maxJ=mu*j;                       /* 库仑摩擦：切向冲量不超过 μ·法向冲量 */
+    if(jt>maxJ)jt=maxJ;else if(jt<-maxJ)jt=-maxJ;
+    ball.vx+=tx*jt*w1;ball.vy+=ty*jt*w1;
+    b.vx-=tx*jt*w2;b.vy-=ty*jt*w2;
+    ball.contacts.push({nx:wx,ny:wy,tx,ty,N:j/(dt||DT),fric:Math.abs(jt)/(dt||DT),vt:rvx*tx+rvy*ty,vn,type:'box',mu,label:'方块'});
+  }else{
+    ball.contacts.push({nx:wx,ny:wy,tx,ty,N:0,fric:0,vt:rvx*tx+rvy*ty,vn,type:'box',mu,label:'方块'});
+  }
 }
+/* 方块 vs 方块：两个矩形做 SAT（4 条轴），取最小重叠轴分离。
+   只平移不转，所以轴是固定的；冲量同样按逆质量分配，方块之间不弹（e=0）。 */
+function boxAxes(b){
+  const a=b.angle||0,c=Math.cos(a),s=Math.sin(a);
+  return [{x:c,y:s},{x:-s,y:c}];
+}
+function boxProj(b,ax){
+  const hw=b.w/2,hh=b.h/2,a=b.angle||0,c=Math.cos(a),s=Math.sin(a);
+  const e=Math.abs(ax.x*c+ax.y*s)*hw+Math.abs(-ax.x*s+ax.y*c)*hh;
+  const d=b.x*ax.x+b.y*ax.y;
+  return [d-e,d+e];
+}
+function collideBodies(){
+  const list=state.bodies;if(!list||list.length<2)return;
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+    const A=list[i],B=list[j];
+    const axes=boxAxes(A).concat(boxAxes(B));
+    let best=null;
+    for(let k=0;k<4;k++){
+      const ax=axes[k];
+      const pa=boxProj(A,ax),pb=boxProj(B,ax);
+      const ov=Math.min(pa[1],pb[1])-Math.max(pa[0],pb[0]);
+      if(ov<=0){best=null;break;}
+      if(!best||ov<best.ov)best={ov:ov,nx:ax.x,ny:ax.y};
+    }
+    if(!best)continue;
+    let nx=best.nx,ny=best.ny;
+    if((A.x-B.x)*nx+(A.y-B.y)*ny<0){nx=-nx;ny=-ny;}   /* 法线从 B 指向 A */
+    const m1=bodyMass(A),m2=bodyMass(B);
+    const w1=1/m1,w2=1/m2,sum=w1+w2,pen=best.ov;
+    A.x+=nx*pen*w1/sum;A.y+=ny*pen*w1/sum;
+    B.x-=nx*pen*w2/sum;B.y-=ny*pen*w2/sum;
+    const rvx=(A.vx||0)-(B.vx||0),rvy=(A.vy||0)-(B.vy||0);
+    const vn=rvx*nx+rvy*ny;
+    if(vn<0){
+      const imp=-vn/sum;
+      A.vx=(A.vx||0)+nx*imp*w1;A.vy=(A.vy||0)+ny*imp*w1;
+      B.vx=(B.vx||0)-nx*imp*w2;B.vy=(B.vy||0)-ny*imp*w2;
+      const tx=-ny,ty=nx;
+      let jt=-(rvx*tx+rvy*ty)/sum;
+      const mu=Math.min(A.mu==null?BODY_DEFAULT.mu:A.mu,B.mu==null?BODY_DEFAULT.mu:B.mu);
+      const maxJ=mu*imp;
+      if(jt>maxJ)jt=maxJ;else if(jt<-maxJ)jt=-maxJ;
+      A.vx+=tx*jt*w1;A.vy+=ty*jt*w1;
+      B.vx-=tx*jt*w2;B.vy-=ty*jt*w2;
+    }
+  }
+}
+
 /* 轻绳 = 距离约束。两端各吸附到一个"锚"：小球 / 方块 / 固定点。
    绳子绷紧（实际距离 > 绳长）时，按质量把两端拉回，并消掉相互分离的速度。
    吸附结果缓存在 p._a / p._b，避免运行时来回跳。 */
@@ -707,7 +789,7 @@ function ropeAnchorAt(pt){
       shift:function(dx,dy){ball.x+=dx;ball.y+=dy;},
       vel:function(){return [ball.vx,ball.vy];},
       addVel:function(dx,dy){ball.vx+=dx;ball.vy+=dy;},
-      w:1};
+      w:1/(ball.mass||1)};
   }
   const list=state.bodies||[];
   for(let i=0;i<list.length;i++){
@@ -719,7 +801,7 @@ function ropeAnchorAt(pt){
         shift:function(dx,dy){b.x+=dx;b.y+=dy;},
         vel:function(){return [b.vx||0,b.vy||0];},
         addVel:function(dx,dy){b.vx=(b.vx||0)+dx;b.vy=(b.vy||0)+dy;},
-        w:1};
+        w:1/bodyMass(b)};
     }
   }
   return {kind:'point',
@@ -771,7 +853,11 @@ function physicsStep(dt,segs){
   for(let i=0;i<sg.length;i++)collide(ball,sg[i],dt);
   stepBodies(dt,sg);
   for(let i=0;i<parts.length;i++){if(parts[i].type==='rope')ropeConstraint(ball,parts[i]);}
-  if(state.bodies&&state.bodies.length){for(let i=0;i<state.bodies.length;i++)collideBallBody(ball,state.bodies[i]);}
+  if(state.bodies&&state.bodies.length){
+    collideBodies();
+    for(let i=0;i<state.bodies.length;i++)collideBallBody(ball,state.bodies[i],dt);
+    collideBodies();          /* 球把 A 顶进 B 之后再解一次，免得两块叠在一起 */
+  }
   if(state.settings.showTrail){
     const tr=ball.trail,last=tr[tr.length-1];
     if(!last||dist(last.x,last.y,ball.x,ball.y)>6){tr.push({x:ball.x,y:ball.y,t:state.elapsed});if(tr.length>260)tr.shift();}
@@ -832,23 +918,48 @@ function drawArrow(x1,y1,x2,y2,color,label,value){
 }
 
 /* ============ 场景 ============ */
-function drawGrid(){
-  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
-  ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.beginPath();
-  for(let x=0;x<=W;x+=40){ctx.moveTo(x,0);ctx.lineTo(x,H);}for(let y=0;y<=H;y+=40){ctx.moveTo(0,y);ctx.lineTo(W,y);}ctx.stroke();
-  ctx.strokeStyle=C.gridBold;ctx.beginPath();
-  for(let x=0;x<=W;x+=200){ctx.moveTo(x,0);ctx.lineTo(x,H);}for(let y=0;y<=H;y+=200){ctx.moveTo(0,y);ctx.lineTo(W,y);}ctx.stroke();
+function drawGrid(g){
+  g=g||ctx;
+  g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+  g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();
+  for(let x=0;x<=W;x+=40){g.moveTo(x,0);g.lineTo(x,H);}for(let y=0;y<=H;y+=40){g.moveTo(0,y);g.lineTo(W,y);}g.stroke();
+  g.strokeStyle=C.gridBold;g.beginPath();
+  for(let x=0;x<=W;x+=200){g.moveTo(x,0);g.lineTo(x,H);}for(let y=0;y<=H;y+=200){g.moveTo(0,y);g.lineTo(W,y);}g.stroke();
 }
-function drawTerrain(){
-  const lv=currentLevel();ctx.lineCap='round';
-  ctx.save();ctx.shadowColor='rgba(163,177,198,.7)';ctx.shadowBlur=8;ctx.shadowOffsetY=5;
-  for(const t of lv.terrain){ctx.strokeStyle=C.bg;ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(t.a.x,t.a.y);ctx.lineTo(t.b.x,t.b.y);ctx.stroke();}
-  ctx.restore();
+function drawTerrain(g){
+  g=g||ctx;
+  const lv=currentLevel();g.lineCap='round';
+  g.save();g.shadowColor='rgba(163,177,198,.7)';g.shadowBlur=8;g.shadowOffsetY=5;
+  for(const t of lv.terrain){g.strokeStyle=C.bg;g.lineWidth=18;g.beginPath();g.moveTo(t.a.x,t.a.y);g.lineTo(t.b.x,t.b.y);g.stroke();}
+  g.restore();
   for(const t of lv.terrain){
-    ctx.strokeStyle=C.terrain;ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(t.a.x,t.a.y);ctx.lineTo(t.b.x,t.b.y);ctx.stroke();
-    ctx.strokeStyle=C.terrainHi;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(t.a.x,t.a.y-4);ctx.lineTo(t.b.x,t.b.y-4);ctx.stroke();
-    ctx.strokeStyle=C.terrainLo;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(t.a.x,t.a.y+6);ctx.lineTo(t.b.x,t.b.y+6);ctx.stroke();
+    g.strokeStyle=C.terrain;g.lineWidth=16;g.beginPath();g.moveTo(t.a.x,t.a.y);g.lineTo(t.b.x,t.b.y);g.stroke();
+    g.strokeStyle=C.terrainHi;g.lineWidth=4;g.beginPath();g.moveTo(t.a.x,t.a.y-4);g.lineTo(t.b.x,t.b.y-4);g.stroke();
+    g.strokeStyle=C.terrainLo;g.lineWidth=3;g.beginPath();g.moveTo(t.a.x,t.a.y+6);g.lineTo(t.b.x,t.b.y+6);g.stroke();
   }
+}
+/* ---- 静态图层缓存：网格每帧都一样，地形只在编辑时变 ----
+   每帧铺一遍 960×600 的线和阴影是纯浪费，缓存成离屏画布后只剩一次 drawImage。 */
+const _gridH={c:null,key:''},_terrH={c:null,key:''};
+function ensureLayer(holder,key,draw){
+  let c=holder.c;
+  const w=cv.width||W,h=cv.height||H;
+  if(!c){try{c=document.createElement('canvas');}catch(e){return null;}holder.c=c;}
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;holder.key='';}
+  if(holder.key===key)return c;
+  const g=c.getContext&&c.getContext('2d');if(!g)return null;
+  g.setTransform(w/W,0,0,w/W,0,0);
+  g.clearRect(0,0,W,H);
+  draw(g);
+  holder.key=key;
+  return c;
+}
+function gridLayer(){return ensureLayer(_gridH,'g'+cv.width+'x'+cv.height,drawGrid);}
+function terrainLayer(){
+  const lv=currentLevel();
+  let key='t'+cv.width+'x'+cv.height;
+  for(let i=0;i<lv.terrain.length;i++){const t=lv.terrain[i];key+='|'+Math.round(t.a.x)+','+Math.round(t.a.y)+','+Math.round(t.b.x)+','+Math.round(t.b.y);}
+  return ensureLayer(_terrH,key,drawTerrain);
 }
 function drawGoal(){
   if(state.devMode)return;                 /* 开发者模式 / 沙盒：不判终点，也就不画终点 */
@@ -1727,15 +1838,15 @@ function drawBodyForces(segs){
   }
 }
 function render(){
-  const now=performance.now();
-  const cdt=_circLast?Math.min(.05,(now-_circLast)/1000):0;_circLast=now;
-  updateCircuit(cdt);
   resetLabelBoxes();
   const sh=shakeOffset(_perfNow());
   ctx.save();if(sh)ctx.translate(sh.x,sh.y);
-  drawGrid();drawTerrain();drawStart();drawGoal();
+  const gl=gridLayer();if(gl)ctx.drawImage(gl,0,0,W,H);else drawGrid();
+  const tl=terrainLayer();if(tl)ctx.drawImage(tl,0,0,W,H);else drawTerrain();
+  drawStart();drawGoal();
   for(const p of state.parts)drawPart(p,p===state.selected);
-  const wsegs=getSegments();   /* 本帧共用一份线段表：方块标签和受力箭头都要用 */
+  /* 只有画方块时才需要线段表；没有方块的关卡省掉这次重建 */
+  const wsegs=(state.bodies&&state.bodies.length)?getSegments():null;
   drawDrawingPreview();drawBodies(wsegs);drawBall();drawMagnetForceLines();drawElectricPushArrow();drawForceAnalysis();drawBodyForces(wsegs);drawOffscreenHint();drawEditOverlay();
   ctx.restore();
 }
@@ -1749,7 +1860,7 @@ function stepSimulation(frameDt){
   state.acc+=dt;
   const cap=MAX_FRAME_SIM*MAX_TIME_SCALE;
   if(state.acc>cap)state.acc=cap;
-  updateCircuit(0);
+  updateCircuit(dt);
   const segs=getSegments(),g=currentLevel().goal,ball=state.ball;
   let steps=0;
   while(state.acc>=DT&&steps<MAX_SUBSTEP){
@@ -1777,16 +1888,21 @@ function loop(t){
   requestAnimationFrame(loop);if(!state.lastT)state.lastT=t;
   let dt=(t-state.lastT)/1000;state.lastT=t;
   if(dt<0)dt=0;if(dt>.1)dt=.1;
+  /* 菜单盖住画面时游戏侧整个停摆：只画菜单小动画。
+     背后的画布保留上一帧，被 CSS 的 backdrop-filter 糊住，看起来没区别，
+     但省掉整张 960×600 的场景重绘，也不会每帧触发一次背景模糊。 */
   if(state.mode==='run'&&state.running){stepSimulation(dt);updateStatusText();}
-  render();if(state.mode==='run')updateDetailPanel();
-  if(state.menuOpen)drawMenuHero(t);
+  else updateCircuit(dt);
+  if(state.menuOpen){drawMenuHero(t);return;}   /* 菜单盖住了：只画小动画，场景不重绘 */
+  render();
+  if(state.mode==='run')updateDetailPanel();
   if(PW.open)drawPreviewFrame(t);
 }
 function stepOnce(){if(state.mode!=='run')return;state.running=false;physicsStep(DT);state.elapsed+=DT;updateStatusText();updateDetailPanel();syncUI();}
 
 /* ============ 交互 ============ */
 function toWorld(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(W/r.width),y:(e.clientY-r.top)*(H/r.height)};}
-function hitPart(pt){for(let i=state.parts.length-1;i>=0;i--){const p=state.parts[i];if(p.fixed)continue;const c=closestOnSeg(pt.x,pt.y,p.a.x,p.a.y,p.b.x,p.b.y);if(dist(pt.x,pt.y,c.x,c.y)<22)return p;}return null;}
+function hitPart(pt){for(let i=state.parts.length-1;i>=0;i--){const p=state.parts[i];if(p.fixed&&!state.devMode)continue;   /* 沙盒里关卡自带的装置也能选/删 */const c=closestOnSeg(pt.x,pt.y,p.a.x,p.a.y,p.b.x,p.b.y);if(dist(pt.x,pt.y,c.x,c.y)<22)return p;}return null;}
 function hitHandle(pt){if(!state.selected)return null;if(dist(pt.x,pt.y,state.selected.a.x,state.selected.a.y)<18)return'a';if(dist(pt.x,pt.y,state.selected.b.x,state.selected.b.y)<18)return'b';return null;}
 function hitBody(pt){
   const list=state.bodies||[];
@@ -1797,6 +1913,14 @@ function hitBody(pt){
     if(Math.abs(lx)<=hw&&Math.abs(ly)<=hh)return b;
   }
   return null;
+}
+function deletePart(p){
+  if(!p)return;
+  if(p.fixed&&!state.devMode)return;          /* 普通关卡里关卡自带的装置删不掉 */
+  pushUndo();
+  state.parts=state.parts.filter(x=>x!==p);
+  if(state.selected===p)state.selected=null;
+  refreshProps();syncUI();
 }
 function selectBody(b){state.selBody=b;state.selected=null;refreshProps();refreshBodyList();syncUI();}
 function deleteBody(b){
@@ -1914,7 +2038,7 @@ window.addEventListener('keydown',e=>{
   if((e.key==='Delete'||e.key==='Backspace')&&state.mode==='edit'&&state.editMode==='place'){
     if(state.selBody){deleteBody(state.selBody);return;}
     if(!state.selected)return;
-    pushUndo();state.parts=state.parts.filter(p=>p!==state.selected);state.selected=null;refreshProps();syncUI();
+    deletePart(state.selected);
   }
   if(e.key===' '&&state.mode==='run'){e.preventDefault();state.running=!state.running;if(state.running){state.stillT=0;state.stillPaused=false;}syncUI();}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();if(e.shiftKey)redo();else undo();}
@@ -2043,7 +2167,12 @@ $('btnResetBall').addEventListener('click',()=>{
 });
 $('btnUndo').addEventListener('click',undo);
 $('btnRedo').addEventListener('click',redo);
-$('btnClearAll').addEventListener('click',()=>{if(state.mode!=='edit')return;pushUndo();state.parts=state.parts.filter(p=>p.fixed);state.selected=null;refreshProps();syncUI();});
+$('btnClearAll').addEventListener('click',()=>{
+  if(state.mode!=='edit')return;
+  pushUndo();
+  state.parts=state.devMode?[]:state.parts.filter(p=>p.fixed);   /* 沙盒里连关卡自带装置一起清掉 */
+  state.selected=null;refreshProps();syncUI();
+});
 
 const bindSlider=(id,prop,vid,transform=v=>v)=>{$(id).addEventListener('input',e=>{state.settings[prop]=+e.target.value;$(vid).textContent=transform(+e.target.value);});};
 bindSlider('g_k','springK','g_k_v');
@@ -2100,10 +2229,12 @@ function refreshBodyList(){
 }
 function updateBodyRows(){
   const bodies=state.bodies||[];
+  if(!bodies.length)return;
+  const segs=state.mode==='run'?getSegments():null;   /* 一次构建，别每块各建一遍 */
   for(let i=0;i<bodies.length;i++){
     const el=$('blV'+i);if(!el)continue;
     if(state.mode!=='run'){el.textContent='—';el.removeAttribute&&el.removeAttribute('data-st');continue;}
-    const st=bodyStatics(bodies[i]);
+    const st=bodyStatics(bodies[i],segs);
     /* 每块单独一行读数：静止/滑动 + N / f / a */
     el.textContent=st.air?'悬空 a=g':`N${Math.round(st.N)} f${Math.round(st.f)} a${Math.round(st.a)}`;
     el.dataset.st=st.air?'air':(st.slide?'slide':'rest');
@@ -2117,6 +2248,8 @@ function refreshBodyLive(){
   const fb=$('bxForces');if(fb)fb.innerHTML=st?forceBars(st):'';
   const tip=$('bxTip');if(tip)tip.innerHTML=st?bodyAdvice(b,st):'点运行，这里会算出支撑力 N、摩擦 f 和加速度 a。';
   const pos=$('bx_pos');if(pos)pos.textContent=Math.round(b.x)+','+Math.round(b.y);
+  const mm=$('bx_mass');
+  if(mm)mm.textContent=bodyMass(b).toFixed(2)+'（球 '+String(state.ball.mass.toFixed(2))+'）';
 }
 function renderBodyProps(b){
   const panel=$('propPanel'),content=$('propContent');
@@ -2131,6 +2264,7 @@ function renderBodyProps(b){
   html+=`<div class="field"><label>边长</label><input type="range" id="bx_size" min="24" max="120" step="4" value="${Math.round(b.w)}"><span class="pval" id="bx_size_v">${Math.round(b.w)}px</span></div>`;
   html+=`<div class="field"><label>旋转</label><input type="range" id="bx_angle" min="-45" max="45" step="1" value="${Math.round(b.angle||0)}"><span class="pval" id="bx_angle_v">${Math.round(b.angle||0)}°</span></div>`;
   html+=`<div class="field"><label>摩擦 μ</label><input type="range" id="bx_mu" min="0" max="1" step="0.05" value="${mu}"><span class="pval" id="bx_mu_v">${mu.toFixed(2)}</span></div>`;
+  html+=`<div class="field"><label>质量 m</label><span class="pval" id="bx_mass">${bodyMass(b).toFixed(2)}（球 ${state.ball.mass.toFixed(2)}）</span></div>`;
   html+=`<div class="field"><label>位置</label><span class="pval" id="bx_pos">${Math.round(b.x)},${Math.round(b.y)}</span></div>`;
   html+=`<div class="btn-row" style="margin-top:6px"><button class="sm" id="bx_copy">复制一块</button><button class="sm danger" id="bx_del">删除</button></div>`;
   content.innerHTML=html;
@@ -2241,7 +2375,7 @@ function refreshProps(){
   const sw=$('p_sw');if(sw)sw.addEventListener('click',()=>{p.closed=!p.closed;updateCircuit(1);refreshProps();});
   const tg=$('p_toggle');if(tg)tg.addEventListener('click',()=>{p.active=!p.active;refreshProps();});
   content.querySelectorAll('[data-dir]').forEach(btn=>{btn.addEventListener('click',()=>{p.efieldDir=btn.dataset.dir;refreshProps();});});
-  const del=$('p_delete');if(del)del.addEventListener('click',()=>{if(state.mode!=='edit')return;pushUndo();state.parts=state.parts.filter(x=>x!==p);state.selected=null;refreshProps();syncUI();});
+  const del=$('p_delete');if(del)del.addEventListener('click',()=>{if(state.mode!=='edit')return;deletePart(p);});
 }
 $('propClose').addEventListener('click',()=>{state.selected=null;state.selBody=null;refreshProps();refreshBodyList();});
 
@@ -2249,7 +2383,22 @@ $('btnRun').addEventListener('click',()=>{if(state.mode==='edit')startRun();else
 $('btnStep').addEventListener('click',stepOnce);
 $('btnSolution').addEventListener('click',loadSolution);
 $('srSolution').addEventListener('click',loadSolution);
-$('btnReset').addEventListener('click',stopRun);
+/* 沙盒里的「重置」= 清空整块画布：地形、装置、方块全清，球回到起点
+   （普通关卡还是原来的"球回起点"）。清空也会进撤销栈，Ctrl+Z 能救回来。 */
+function clearSandbox(){
+  const lv=currentLevel();
+  pushUndo();
+  lv.terrain=[];lv.bodies=[];
+  state.parts=[];state.selected=null;state.selBody=null;state.dragBody=null;
+  state.mode='edit';state.running=false;
+  syncBodiesFromLevel();resetBall();
+  refreshBodyList();refreshProps();syncEditorUI();syncUI();
+  toast('沙盒已清空（Ctrl+Z 可撤销）',3000);
+}
+$('btnReset').addEventListener('click',()=>{
+  if(state.devMode){clearSandbox();return;}
+  stopRun();
+});
 $('btnPrev').addEventListener('click',()=>loadLevel(state.li-1));
 $('btnNext').addEventListener('click',()=>loadLevel(state.li+1));
 $('mRetry').addEventListener('click',()=>{hideModal();stopRun();});
@@ -2276,6 +2425,12 @@ function refreshDevUI(){
   }
   const bar=$('bar');bar.classList.toggle('dev',on);
   if(on)bar.querySelector('i').style.width='100%';
+  /* 沙盒里「重置」变成「清空」：一键清掉地形/装置/方块，而不是只把球放回起点 */
+  const rst=$('btnReset');
+  if(rst){
+    rst.textContent=on?'清空':'重置';
+    rst.title=on?'清空沙盒里的地形、装置和方块（Ctrl+Z 可撤销）':'让小球回到起点';
+  }
 }
 $('btnDev').addEventListener('click',()=>{state.devMode=!state.devMode;if(state.devMode&&state.editMode==='goal')state.editMode='place';refreshDevUI();syncEditorUI();syncUI();});
 $('btnDevToggle').addEventListener('click',()=>{state.devMode=!state.devMode;if(state.devMode&&state.editMode==='goal')state.editMode='place';refreshDevUI();syncEditorUI();syncUI();});
@@ -2319,9 +2474,11 @@ $('btnDevImport').addEventListener('click',()=>{
   }catch(e){alert('JSON 解析失败：'+e.message);}
 });
 $('btnDevClear').addEventListener('click',()=>{
-  if(!confirm('清空当前关卡所有装置？'))return;
-  state.parts=state.parts.filter(p=>p.fixed);state.selected=null;state.selBody=null;state.undoStack=[];state.redoStack=[];
-  updateUndoRedo();refreshProps();refreshBodyList();syncUI();
+  if(!confirm('清空当前关卡的所有装置和方块？'))return;
+  pushUndo();
+  state.parts=[];state.selected=null;state.selBody=null;
+  currentLevel().bodies=[];syncBodiesFromLevel();
+  refreshProps();refreshBodyList();syncUI();
 });
 /* ============ 沙盒 ============ */
 $('btnSandbox').addEventListener('click',()=>{
@@ -2530,38 +2687,45 @@ function refreshStatusRail(){
 }
 
 /* ============ 数据看板 + 实时曲线 ============ */
+let _bodyReadT=0,_hudTick=0;
 function updateDetailPanel(){
+  /* 运行中数字按 15Hz 刷 DOM 就够：每帧重写十几个节点会逼浏览器排版。
+     非运行态只在 syncUI 时被调用，必须立刻写（否则切关卡后侧栏是空的）。
+     曲线采样仍然每帧跑，图不会掉点。 */
+  const write=state.mode!=='run'||(_hudTick=(_hudTick+1)%4)===0;
   if(state.mode!=='run'){
-    $('d_pos').textContent='—';$('d_v').textContent='—';$('d_ek').textContent='—';
-    $('d_n').textContent='—';$('d_fe').textContent='—';$('d_fm').textContent='—';
-    $('d_f').textContent='—';
+    if(write){
+      $('d_pos').textContent='—';$('d_v').textContent='—';$('d_ek').textContent='—';
+      $('d_n').textContent='—';$('d_fe').textContent='—';$('d_fm').textContent='—';
+      $('d_f').textContent='—';
+      refreshStatusRail();
+    }
     if(state.chartKey)drawChart();
-    refreshStatusRail();
     return;
   }
   const ball=state.ball,v=Math.hypot(ball.vx,ball.vy),Ek=.5*ball.mass*v*v;
-  $('d_pos').textContent=`${ball.x.toFixed(0)},${ball.y.toFixed(0)}`;
-  $('d_v').textContent=v.toFixed(0);
-  $('d_ek').textContent=Ek.toFixed(0);
   let nS=0,fS=0;
   for(const c of ball.contacts){nS+=c.N;fS+=c.fric;}
-  $('d_n').textContent=nS.toFixed(0);$('d_f').textContent=fS.toFixed(0);
   let fex=0,fey=0,fmx=0,fmy=0;
   for(const ef of ball.emForces){
     if(ef.type==='efield'){fex+=ef.fx;fey+=ef.fy;}
     else if(ef.type==='mag'){fmx+=ef.fx;fmy+=ef.fy;}
   }
   const feM=Math.hypot(fex,fey),fmM=Math.hypot(fmx,fmy),fgM=0;
-  $('d_fe').textContent=feM.toFixed(0);
-  $('d_fm').textContent=fmM.toFixed(0);
+  if(write){
+    $('d_pos').textContent=`${ball.x.toFixed(0)},${ball.y.toFixed(0)}`;
+    $('d_v').textContent=v.toFixed(0);
+    $('d_ek').textContent=Ek.toFixed(0);
+    $('d_n').textContent=nS.toFixed(0);$('d_f').textContent=fS.toFixed(0);
+    $('d_fe').textContent=feM.toFixed(0);
+    $('d_fm').textContent=fmM.toFixed(0);
+    refreshStatusRail();
+    _bodyReadT+=1;
+    if(_bodyReadT%3===0){updateBodyRows();if(state.selBody)refreshBodyLive();}
+  }
   pushSample(ball,v,Ek,nS,fS,feM,fmM,fgM);
   if(state.chartKey)drawChart();
-  refreshStatusRail();
-  /* 方块读数：10Hz 刷新就够，避免每帧重排 DOM */
-  _bodyReadT+=1;
-  if(_bodyReadT%6===0){updateBodyRows();if(state.selBody)refreshBodyLive();}
 }
-let _bodyReadT=0;
 
 /* 采样：同一时刻只记一个点（暂停时不会灌进重复数据） */
 function pushSample(ball,v,ek,n,f,fe,fm,fg){
@@ -2966,6 +3130,7 @@ $('pwClose').addEventListener('click',closePreview);
 /* ============ 开始菜单 ============ */
 function openStartMenu(){
   if(state.mode==='run'&&state.running){state.running=false;syncUI();}
+  try{render();}catch(e){}      /* 先拍一帧，菜单半透明底下不会是一片空白 */
   state.menuOpen=true;_smTrail.length=0;
   $('startMenu').classList.add('show');
 }
@@ -3021,33 +3186,59 @@ function menuPath(){
   }
   _smPath=out;return out;
 }
+/* 静态部分（底纹 + 轨道 + 终点字）只在第一次画，之后每帧只贴一张图；
+   小球也预先画成小贴图，省掉每帧的 shadowBlur + 径向渐变。 */
+const _smStatic={c:null},_smBall={c:null};
+function menuStatic(){
+  if(_smStatic.c)return _smStatic.c;
+  const c=document.createElement('canvas');c.width=SM_W*2;c.height=SM_H*2;
+  const g=c.getContext&&c.getContext('2d');if(!g)return null;
+  g.setTransform(2,0,0,2,0,0);
+  g.fillStyle='#e8ecf3';g.fillRect(0,0,SM_W,SM_H);
+  g.strokeStyle='rgba(210,217,228,.85)';g.lineWidth=1;g.beginPath();
+  for(let x=0;x<=SM_W;x+=40){g.moveTo(x,0);g.lineTo(x,SM_H);}
+  for(let y=0;y<=SM_H;y+=30){g.moveTo(0,y);g.lineTo(SM_W,y);}
+  g.stroke();
+  const pts=menuPath(),n=pts.length,HW=5;
+  const trace=()=>{g.beginPath();g.moveTo(pts[0].x,pts[0].y);for(let i=1;i<n;i++)g.lineTo(pts[i].x,pts[i].y);};
+  g.lineCap='round';g.lineJoin='round';
+  g.save();g.shadowColor='rgba(163,177,198,.6)';g.shadowBlur=7;g.shadowOffsetY=4;
+  trace();g.strokeStyle='#dbe1ea';g.lineWidth=HW*2+3;g.stroke();g.restore();
+  trace();g.strokeStyle='#c2cad8';g.lineWidth=HW*2;g.stroke();
+  g.beginPath();g.moveTo(pts[0].x,pts[0].y-4.5);for(let i=1;i<n;i++)g.lineTo(pts[i].x,pts[i].y-4.5);
+  g.strokeStyle='#dde3ec';g.lineWidth=3;g.stroke();
+  _smStatic.c=c;return c;
+}
+function menuBallSprite(){
+  if(_smBall.c)return _smBall.c;
+  const pad=SM_R+6,px=pad*2;
+  const c=document.createElement('canvas');c.width=px*2;c.height=px*2;
+  const g=c.getContext&&c.getContext('2d');if(!g)return null;
+  g.setTransform(2,0,0,2,0,0);
+  g.save();g.shadowColor='rgba(224,90,90,.35)';g.shadowBlur=8;g.shadowOffsetY=3;
+  const grad=g.createRadialGradient(pad-3,pad-3,1,pad,pad,SM_R);
+  grad.addColorStop(0,'#f2a0a0');grad.addColorStop(1,'#e05050');
+  g.beginPath();g.arc(pad,pad,SM_R,0,Math.PI*2);g.fillStyle=grad;g.fill();g.restore();
+  c._pad=pad;_smBall.c=c;return c;
+}
 function drawMenuHero(ts){
-  const cv=$('smCv');if(!cv)return;
-  const c=cv.getContext('2d'),w=SM_W,h=SM_H,HW=5;   /* HW = 地形半厚 */
+  const cvEl=$('smCv');if(!cvEl)return;
+  const c=cvEl.getContext&&cvEl.getContext('2d');if(!c)return;
+  const W2=SM_W*2,H2=SM_H*2,HW=5;
+  /* 贴静态图：整块画布一次 drawImage，替代每帧重铺底纹和轨道 */
+  c.setTransform(1,0,0,1,0,0);
+  const st=menuStatic();
+  c.clearRect(0,0,W2,H2);
+  if(st)c.drawImage(st,0,0);
   c.setTransform(2,0,0,2,0,0);
-  c.clearRect(0,0,w,h);
-  c.fillStyle='#e8ecf3';c.fillRect(0,0,w,h);
-  c.strokeStyle='rgba(210,217,228,.85)';c.lineWidth=1;c.beginPath();
-  for(let x=0;x<=w;x+=40){c.moveTo(x,0);c.lineTo(x,h);}
-  for(let y=0;y<=h;y+=30){c.moveTo(0,y);c.lineTo(w,y);}
-  c.stroke();
 
   const pts=menuPath(),n=pts.length;
-  const trace=()=>{c.beginPath();c.moveTo(pts[0].x,pts[0].y);for(let i=1;i<n;i++)c.lineTo(pts[i].x,pts[i].y);};
-  /* 地形：与游戏内 drawTerrain 同一套画法 */
-  c.lineCap='round';c.lineJoin='round';
-  c.save();c.shadowColor='rgba(163,177,198,.6)';c.shadowBlur=7;c.shadowOffsetY=4;
-  trace();c.strokeStyle='#dbe1ea';c.lineWidth=HW*2+3;c.stroke();c.restore();
-  trace();c.strokeStyle='#c2cad8';c.lineWidth=HW*2;c.stroke();
-  c.beginPath();c.moveTo(pts[0].x,pts[0].y-4.5);for(let i=1;i<n;i++)c.lineTo(pts[i].x,pts[i].y-4.5);
-  c.strokeStyle='#dde3ec';c.lineWidth=3;c.stroke();
-
-  /* 终点 */
-  const g=pts[n-1],gy=g.y-HW-SM_R,pulse=1+Math.sin(ts/420)*.06;
+  /* 终点光圈：只有它在呼吸 */
+  const gEnd=pts[n-1],gy=gEnd.y-HW-SM_R,pulse=1+Math.sin(ts/420)*.06;
   c.save();c.setLineDash([6,5]);c.strokeStyle='rgba(200,160,64,.9)';c.lineWidth=2.4;
-  c.beginPath();c.arc(g.x,gy,13*pulse,0,Math.PI*2);c.stroke();c.restore();
+  c.beginPath();c.arc(gEnd.x,gy,13*pulse,0,Math.PI*2);c.stroke();c.restore();
   c.fillStyle='#c8a040';c.font='bold 10px '+bodyFont();c.textAlign='center';c.textBaseline='middle';
-  c.fillText('终',g.x,gy+1);
+  c.fillText('终',gEnd.x,gy+1);
 
   /* 小球：按重力感时间表前进 */
   const total=pts[n-1].tg||1;
@@ -3068,12 +3259,10 @@ function drawMenuHero(ts){
     c.fillStyle='rgba(224,160,80,'+(.04+al*.3).toFixed(3)+')';
     c.beginPath();c.arc(_smTrail[j].x,_smTrail[j].y,1+al*2.2,0,Math.PI*2);c.fill();
   }
-  c.save();c.shadowColor='rgba(224,90,90,.35)';c.shadowBlur=8;c.shadowOffsetY=3;
-  const grad=c.createRadialGradient(bx-3,by-3,1,bx,by,SM_R);
-  grad.addColorStop(0,'#f2a0a0');grad.addColorStop(1,'#e05050');
-  c.beginPath();c.arc(bx,by,SM_R,0,Math.PI*2);c.fillStyle=grad;c.fill();c.restore();
+  const sp=menuBallSprite();
+  if(sp){const pad=sp._pad;c.drawImage(sp,bx-pad,by-pad,pad*2,pad*2);}
   c.fillStyle='rgba(255,255,255,.95)';c.font='bold 9px '+bodyFont();
-  c.fillText('+',bx,by+.5);
+  c.textAlign='center';c.textBaseline='middle';c.fillText('+',bx,by+.5);
 }
 
 /* ============ 新手教程 ============ */

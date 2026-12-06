@@ -132,6 +132,23 @@ inject = """
       refreshBodyList();refreshProps();
       state.mode='run';state.running=false;syncUI();render();
     }
+    if(scene==='push'){
+      const lv=currentLevel();
+      lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
+      lv.start={x:80,y:450};lv.goal={x:920,y:120,r:28};
+      lv.bodies=[
+        {x:320,y:490,w:44,h:44,mu:0.35},
+        {x:470,y:490,w:44,h:44,mu:0.35},
+        {x:620,y:470,w:60,h:60,mu:0.5}
+      ];
+      state.parts=[];state.ball.material='metal';updateBallPhysics();resetBall();
+      state.ball.vx=560;
+      state.settings.autoPause=false;
+      state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
+      let tp=1;for(let i=0;i<78;i++){tp+=1000/60;loop(tp);}
+      state.running=false;refreshBodyList();
+      state.selBody=state.bodies[1];refreshProps();syncUI();render();
+    }
     if(scene==='boxeslope'){
       const lv=currentLevel();
       const th=Math.atan2(300,800);
@@ -170,6 +187,48 @@ inject = """
       state.settings.autoPause=false;
       resetBall();state.selected=null;state.selBody=null;
       refreshBodyList();refreshDevUI();syncEditorUI();syncUI();render();
+    }
+    if(q.get('perf')){
+      /* 帧耗时探针：?perf=edit|menu|run  结果写进 #perfOut，用 --dump-dom 读 */
+      const mode=q.get('perf');
+      if(mode==='menu'){ openStartMenu(); }
+      else if(mode==='run'){ loadLevel(0); startRun(); }
+      else { state.mode='edit'; }
+      /* getImageData 强制把 2D 命令真正光栅化，否则只测到命令记录、测不到绘制开销 */
+      const flush=()=>{try{
+        const c2=(mode==='menu')?document.getElementById('smCv'):document.getElementById('cv');
+        if(c2)c2.getContext('2d').getImageData(0,0,1,1);
+      }catch(e){}};
+      const N=240, t0=performance.now();
+      if(mode==='menu'){
+        let td=0,tf=0;
+        for(let i=0;i<N;i++){
+          const a0=performance.now(); drawMenuHero(i*16.7); const a1=performance.now();
+          flush(); const a2=performance.now();
+          td+=a1-a0;tf+=a2-a1;
+        }
+        const d3=document.createElement('div');d3.id='perfParts';
+        d3.textContent=(td/N).toFixed(2)+' / '+(tf/N).toFixed(2);
+        document.body.appendChild(d3);
+      }
+      if(mode==='run'){
+        /* 拆分：物理 / 绘制 / 读回，看看时间花在哪 */
+        let ts=0,tr=0,tf=0;
+        for(let i=0;i<N;i++){
+          const a0=performance.now(); stepSimulation(1/60); const a1=performance.now();
+          render(); const a2=performance.now();
+          flush(); const a3=performance.now();
+          ts+=a1-a0;tr+=a2-a1;tf+=a3-a2;
+        }
+        const d2=document.createElement('div');d2.id='perfParts';
+        d2.textContent=(ts/N).toFixed(2)+' / '+(tr/N).toFixed(2)+' / '+(tf/N).toFixed(2);
+        document.body.appendChild(d2);
+      }
+      for(let i=0;i<N;i++){ loop(1000+i*16.7); flush(); }
+      const ms=(performance.now()-t0)/N;
+      const d=document.createElement('div');d.id='perfOut';d.textContent=ms.toFixed(2);
+      document.body.appendChild(d);
+      document.title='perf '+ms.toFixed(2);
     }
     if(q.get('tab')){ try{ document.querySelector('.tab[data-panel="'+q.get('tab')+'"]').click(); tabRailSync(true); }catch(e){} }
     if(q.get('level')){
