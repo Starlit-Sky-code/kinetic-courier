@@ -142,7 +142,7 @@ inject = """
       state.parts=[];state.ball.material='plastic';updateBallPhysics();resetBall();
       state.settings.autoPause=false;
       state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
-      let tt2=1;for(let i=0;i<84;i++){tt2+=1000/60;loop(tt2);}
+      let tt2=1;for(let i=0;i<26;i++){tt2+=1000/60;loop(tt2);}
       state.running=false;state.selBody=state.bodies[2];
       refreshBodyList();refreshProps();syncUI();render();
     }
