@@ -13,8 +13,8 @@
   /* 布局令牌：三栏宽度与间距都随视口缩放，1280 不挤、1920 不散 */
   --gap-x:clamp(12px,1vw,18px);
   --gap-y:clamp(10px,1.1vh,16px);
-  --rail-w:clamp(170px,12.6vw,206px);
-  --side-w:clamp(318px,24.6vw,398px);
+  --rail-w:clamp(168px,12vw,196px);
+  --side-w:clamp(300px,22.4vw,352px);
   --pad:clamp(10px,.9vw,15px);
   --head-h:178px;                              /* 顶栏 + 工具栏 + 页边距 */
   --chrome-h:calc(var(--head-h) + 132px);      /* 再加看板 + 图例 + 间距 */
@@ -168,8 +168,23 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .sr-btn{margin-top:auto;width:100%;min-height:30px;font-size:10.5px;font-weight:600;color:var(--accent-deep);border-radius:8px;box-shadow:var(--sh-rs);padding:4px 6px}
 .sr-btn:hover:not(:disabled){box-shadow:var(--sh-rm)}
 
+/* 物体页：材质/尺寸卡更紧凑，列表限高，避免整页被撑长 */
+#ballMaterials{grid-template-columns:repeat(3,1fr);gap:5px}
+#ballMaterials .card{min-height:48px;padding:5px 3px;gap:2px;font-size:10px}
+#ballMaterials .card .ico{width:20px;height:20px;border-radius:7px}
+#ballMaterials .card .ico svg{width:12px;height:12px}
+#ballMaterials .card .sub{font-size:8.5px;opacity:.75}
+#ballSizes .card{min-height:44px;padding:5px 4px}
+#tabBall .section-gap{margin-top:9px}
+#tabBall .seg-grid{margin:4px 0 2px}
+#tabBall .seg{padding:6px 4px;min-height:38px}
+#tabBall .field{margin-top:4px}
+#tabBall .grid{margin-bottom:6px}
+
 /* 方块列表（力学页） */
-.body-list{display:flex;flex-direction:column;gap:4px;margin:0 0 6px}
+.body-list{display:flex;flex-direction:column;gap:4px;margin:0 0 6px;max-height:152px;overflow-y:auto;padding-right:2px}
+.body-list::-webkit-scrollbar{width:4px}
+.body-list::-webkit-scrollbar-thumb{background:var(--dark);border-radius:3px}
 .body-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;padding:5px 8px;border:none;border-radius:var(--r-sm);background:var(--bg);box-shadow:var(--sh-rs);color:var(--text-dim);font-family:var(--f-mono);font-size:9.5px;cursor:pointer;text-align:left;transition:box-shadow var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
 .body-row:hover{box-shadow:var(--sh-rm)}
 .body-row.on{box-shadow:var(--sh-is);color:var(--accent-deep)}

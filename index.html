@@ -149,15 +149,8 @@
         <div class="grid three" id="ballSizes"></div>
         <div class="field"><label>边长</label><input type="range" id="obj_w" min="24" max="120" step="4"><span class="pval" id="obj_w_v">44px</span></div>
         <div class="field"><label>摩擦 μ</label><input type="range" id="obj_mu" min="0" max="1" step="0.05"><span class="pval" id="obj_mu_v">0.35</span></div>
-        <button class="full" id="btnMakePlayer" style="margin:2px 0 6px">设为主角</button>
         <button class="full" id="btnResetBall">恢复关卡默认</button>
 
-        <div class="section-title ball section-gap">显示</div>
-        <button class="full toggle on" id="btnToggleForce" style="margin-bottom:6px">受力分析<span class="ind"></span></button>
-        <button class="full toggle on" id="btnToggleBodyForce" style="margin-bottom:6px">物体受力箭头<span class="ind"></span></button>
-        <button class="full toggle on" id="btnToggleField" style="margin-bottom:6px">场可视化<span class="ind"></span></button>
-        <button class="full toggle on" id="btnToggleTrail" style="margin-bottom:6px">运动轨迹<span class="ind"></span></button>
-        <button class="full toggle on" id="btnToggleRef">参考线<span class="ind"></span></button>
       </div>
 
       <!-- 力学装置 -->
@@ -216,7 +209,13 @@
       
       <!-- 设置与关卡列表 -->
       <div class="tab-panel" id="tabSet">
-        <div class="section-title">全局参数</div>
+        <div class="section-title">显示</div>
+        <button class="full toggle on" id="btnToggleForce" style="margin-bottom:6px">受力分析<span class="ind"></span></button>
+        <button class="full toggle on" id="btnToggleBodyForce" style="margin-bottom:6px">物体受力箭头<span class="ind"></span></button>
+        <button class="full toggle on" id="btnToggleField" style="margin-bottom:6px">场可视化<span class="ind"></span></button>
+        <button class="full toggle on" id="btnToggleTrail" style="margin-bottom:6px">运动轨迹<span class="ind"></span></button>
+        <button class="full toggle on" id="btnToggleRef" style="margin-bottom:6px">参考线<span class="ind"></span></button>
+        <div class="section-title section-gap">全局参数</div>
         <div class="field"><label>弹簧 k</label><input type="range" id="g_k" min="600" max="2600" step="50" value="1300"><span class="pval" id="g_k_v">1300</span></div>
         <div class="field"><label>传送带 v</label><input type="range" id="g_v" min="100" max="700" step="20" value="400"><span class="pval" id="g_v_v">400</span></div>
         <div class="field"><label>风扇 F</label><input type="range" id="g_f" min="800" max="5000" step="100" value="2500"><span class="pval" id="g_f_v">2500</span></div>
@@ -299,7 +298,7 @@
       <div class="sm-logo">力</div>
       <div class="sm-titles">
         <h2>力学快递<span>电磁版</span></h2>
-        <p>拖拽画出轨道，用重力、弹力、电磁力把主角送进终点圈。</p>
+        <p>拖拽画出轨道，用重力、弹力、电磁力把物体送进终点圈。</p>
       </div>
     </div>
 

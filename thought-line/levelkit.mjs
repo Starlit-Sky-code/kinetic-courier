@@ -111,8 +111,7 @@ function loadInto(app, level) {
   app.state.devMode = false;
   app.state.mode = 'edit';
   const b = level.defaultBall || {};
-  app.state.ball.material = b.material || 'plastic';
-  app.state.ball.size = b.size || 'medium';
+  level.defaultBall = { material: b.material || 'plastic', size: b.size || 'medium' };
   app.eval('updateBallPhysics()');
   app.eval('resetBall()');
 }
@@ -126,18 +125,18 @@ export function simulate(level, seconds = 4) {
   let minY = 1e9, maxY = -1e9;
   for (let i = 0; i < Math.round(seconds * 60); i++) {
     app.eval('stepSimulation(1/60)');
-    const b = app.state.ball;
+    const b = app.state.bodies[0] || {};
     minY = Math.min(minY, b.y); maxY = Math.max(maxY, b.y);
     if (app.state.mode === 'done') break;
     if (app.state.mode !== 'run') break;
   }
-  const fellOut = maxY > H + 40 || app.state.ball.y > H + 40;
+  const fellOut = maxY > H + 40 || (app.state.bodies[0] && app.state.bodies[0].y > H + 40);
   return {
     ran: true,
     fellOut,
     reachedGoal: app.state.mode === 'done',
     elapsed: +app.state.elapsed.toFixed(2),
-    ball: { x: +app.state.ball.x.toFixed(0), y: +app.state.ball.y.toFixed(0) },
+    ball: app.state.bodies[0] ? { x: +app.state.bodies[0].x.toFixed(0), y: +app.state.bodies[0].y.toFixed(0) } : null,
     bounds: { minY: +minY.toFixed(0), maxY: +maxY.toFixed(0) },
   };
 }

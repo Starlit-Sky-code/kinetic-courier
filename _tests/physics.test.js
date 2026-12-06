@@ -52,8 +52,8 @@ function setLevel(over) {
   app.state.running = false;
   app.state.menuOpen = false;   /* 关掉开始菜单：菜单开着时主循环只画菜单动画、不记曲线 */
 
-  app.state.ball.material = lv.defaultBall.material;
-  app.state.ball.size = lv.defaultBall.size;
+  app.state.bodies[0].material = lv.defaultBall.material;
+  app.state.bodies[0].size = lv.defaultBall.size;
   resetSettings();
   app.updateBallPhysics();
   app.resetBall();
@@ -69,10 +69,10 @@ function part(type, a, b, extra) {
   app.state.parts.push(p);
   return p;
 }
-function steps(n) { for (let i = 0; i < n; i++) { app.state.ball.contacts = []; app.physicsStep(DT); } }
-function run(sec) { const n = Math.round(sec / DT); steps(n); return app.state.ball; }
+function steps(n) { for (let i = 0; i < n; i++) { app.state.bodies[0].contacts = []; app.physicsStep(DT); } }
+function run(sec) { const n = Math.round(sec / DT); steps(n); return app.state.bodies[0]; }
 function noNaN(tag) {
-  const b = app.state.ball;
+  const b = app.state.bodies[0];
   for (const k of ['x', 'y', 'vx', 'vy']) ok(Number.isFinite(b[k]), `${tag}: ball.${k}=${b[k]}`);
 }
 
@@ -82,7 +82,7 @@ test('自由落体加速度 = G', () => {
   setLevel({ start: { x: 400, y: 50 }, goal: { x: 900, y: 900, r: 1 } });
   const t = 0.5;
   run(t);
-  const b = app.state.ball;
+  const b = app.state.bodies[0];
   noNaN('freefall');
   // 半隐式欧拉：v 精确，y 有 O(g·dt·t/2) 的离散误差
   near(b.vy, app.G * t, app.G * t * 0.01, 'vy');
@@ -94,7 +94,7 @@ test('自由落体加速度 = G', () => {
 test('静止支撑：支持力 N = mg，不抖动不穿透', () => {
   setLevel({ start: { x: 480, y: 300 }, terrain: [{ a: { x: 0, y: 500 }, b: { x: 960, y: 500 } }] });
   run(2.0);
-  const b = app.state.ball;
+  const b = app.state.bodies[0];
   noNaN('rest');
   near(b.y, 500 - b.r, 0.35, '球心高度');
   near(Math.abs(b.vy), 0, 1.0, '竖直速度');
@@ -112,13 +112,13 @@ test('斜面下滑加速度 ≈ g(sinθ − μcosθ)', () => {
     terrain: [{ a: { x: 100, y: 300 }, b: b2 }],
     goal: { x: 900, y: 900, r: 1 },
   });
-  app.state.ball.material = 'plastic'; app.updateBallPhysics();
+  app.state.bodies[0].material = 'plastic'; app.updateBallPhysics();
   app.resetBall();
   run(0.35); // 先落稳
-  const v0 = Math.hypot(app.state.ball.vx, app.state.ball.vy);
-  const y0 = app.state.ball.y;
+  const v0 = Math.hypot(app.state.bodies[0].vx, app.state.bodies[0].vy);
+  const y0 = app.state.bodies[0].y;
   run(0.4);
-  const b = app.state.ball;
+  const b = app.state.bodies[0];
   noNaN('ramp');
   const v1 = Math.hypot(b.vx, b.vy);
   const aSim = (v1 - v0) / 0.4;
@@ -132,12 +132,12 @@ test('弹板恢复系数 e=0.85', () => {
   part('bouncy', { x: 300, y: 500 }, { x: 660, y: 500 });
   let vin = 0;
   for (let i = 0; i < 2000; i++) {
-    const before = app.state.ball.vy;
+    const before = app.state.bodies[0].vy;
     app.physicsStep(DT);
-    if (app.state.ball.vy < -10) { vin = before; break; }
+    if (app.state.bodies[0].vy < -10) { vin = before; break; }
   }
   ok(vin > 300, `未发生反弹 vin=${vin}`);
-  const vout = -app.state.ball.vy;
+  const vout = -app.state.bodies[0].vy;
   near(vout / vin, 0.85, 0.06, '恢复系数');
   return `e=${(vout / vin).toFixed(2)} vin=${vin.toFixed(0)}`;
 });
@@ -148,7 +148,7 @@ test('弹簧发射速度 = k', () => {
   let launched = 0;
   for (let i = 0; i < 2000; i++) {
     app.physicsStep(DT);
-    if (app.state.ball.vy < -100) { launched = -app.state.ball.vy; break; }
+    if (app.state.bodies[0].vy < -100) { launched = -app.state.bodies[0].vy; break; }
   }
   ok(launched > 0, '弹簧未发射');
   near(launched, 1300, 60, '发射速度');
@@ -158,13 +158,13 @@ test('弹簧发射速度 = k', () => {
 test('磁力：随距离单调衰减、2mg 上限、超距为 0', () => {
   const probe = (d) => {
     setLevel({ start: { x: 400 - d, y: 400 }, goal: { x: 900, y: 900, r: 1 } });
-    app.state.ball.material = 'north'; app.updateBallPhysics();
-    app.state.ball.x = 400 - d; app.state.ball.y = 400;
+    app.state.bodies[0].material = 'north'; app.updateBallPhysics();
+    app.state.bodies[0].x = 400 - d; app.state.bodies[0].y = 400;
     part('magnet', { x: 400, y: 400 }, { x: 400, y: 470 });
-    app.state.ball.emForces = [];
-    app.state.ball.vy = 0; app.state.ball.vx = 0;
+    app.state.bodies[0].emForces = [];
+    app.state.bodies[0].vy = 0; app.state.bodies[0].vx = 0;
     app.physicsStep(DT);
-    const mags = app.state.ball.emForces.filter((e) => e.type === 'mag');
+    const mags = app.state.bodies[0].emForces.filter((e) => e.type === 'mag');
     const F = mags.reduce((s, e) => s + e.magnitude, 0);
     const maxOne = mags.reduce((m, e) => Math.max(m, e.magnitude), 0);
     return { F, maxOne, n: mags.length };
@@ -178,10 +178,10 @@ test('磁力：随距离单调衰减、2mg 上限、超距为 0', () => {
 
 test('高速小球不穿透薄墙', () => {
   setLevel({ start: { x: 100, y: 300 }, goal: { x: 900, y: 900, r: 1 }, defaultBall: { material: 'plastic', size: 'small' } });
-  app.state.ball.x = 300; app.state.ball.y = 300; app.state.ball.vx = 3000; app.state.ball.vy = 0;
+  app.state.bodies[0].x = 300; app.state.bodies[0].y = 300; app.state.bodies[0].vx = 3000; app.state.bodies[0].vy = 0;
   part('wall', { x: 500, y: 100 }, { x: 500, y: 500 });
   for (let i = 0; i < 240; i++) app.physicsStep(DT);
-  const b = app.state.ball;
+  const b = app.state.bodies[0];
   noNaN('tunnel');
   ok(b.x < 500, `穿透了墙面 x=${b.x.toFixed(1)}`);
   ok(b.vx <= 0, `未反弹 vx=${b.vx.toFixed(1)}`);
@@ -196,10 +196,10 @@ test('弹跳 20 次能量不增长', () => {
   const apex = [];
   let prevVy = 0;
   for (let i = 0; i < 240 * 12; i++) {
-    app.state.ball.contacts = [];
+    app.state.bodies[0].contacts = [];
     app.physicsStep(DT);
-    if (prevVy < 0 && app.state.ball.vy >= 0) apex.push(app.state.ball.y); // y 越小 = 越高
-    prevVy = app.state.ball.vy;
+    if (prevVy < 0 && app.state.bodies[0].vy >= 0) apex.push(app.state.bodies[0].y); // y 越小 = 越高
+    prevVy = app.state.bodies[0].vy;
   }
   noNaN('energy');
   const real = apex.filter((y, i) => i === 0 || y > apex[i - 1] + 2); // 只保留真实弹跳
@@ -213,12 +213,12 @@ test('弹跳 20 次能量不增长', () => {
 test('确定性：同输入两次运行结果一致', () => {
   const mk = () => {
     setLevel({ start: { x: 60, y: 460 }, goal: { x: 900, y: 900, r: 1 }, terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }] });
-    app.state.ball.material = 'north'; app.updateBallPhysics();
+    app.state.bodies[0].material = 'north'; app.updateBallPhysics();
     part('magnet', { x: 400, y: 380 }, { x: 480, y: 380 });
     part('fan', { x: 500, y: 470 }, { x: 600, y: 470 });
     part('ramp', { x: 320, y: 430 }, { x: 500, y: 470 });
     run(3);
-    return [app.state.ball.x, app.state.ball.y, app.state.ball.vx, app.state.ball.vy];
+    return [app.state.bodies[0].x, app.state.bodies[0].y, app.state.bodies[0].vx, app.state.bodies[0].vy];
   };
   const a = mk(), b = mk();
   for (let i = 0; i < 4; i++) ok(a[i] === b[i], `第 ${i} 项不一致 ${a[i]} vs ${b[i]}`);
@@ -232,14 +232,14 @@ test('长时间运行所有内置关卡无 NaN / 不逃逸', () => {
     app.state.li = i;
     app.state.parts = [];
     app.state.mode = 'run'; app.state.running = true;
-    app.state.ball.material = app.currentLevel().defaultBall.material;
-    app.state.ball.size = 'medium';
+    app.state.bodies[0].material = app.currentLevel().defaultBall.material;
+    app.state.bodies[0].size = 'medium';
     app.updateBallPhysics(); app.resetBall(); resetSettings();
     // 放一条通用轨道，制造碰撞
     part('ramp', { x: 120, y: 300 }, { x: 400, y: 420 });
     part('bouncy', { x: 420, y: 460 }, { x: 620, y: 460 });
     run(20);
-    const b = app.state.ball;
+    const b = app.state.bodies[0];
     noNaN('level ' + i);
     ok(Math.abs(b.x) < 5000 && Math.abs(b.y) < 5000, `关卡 ${i} 小球逃逸 (${b.x}, ${b.y})`);
     out.push(`L${i + 1}:(${b.x.toFixed(0)},${b.y.toFixed(0)})`);
@@ -269,7 +269,7 @@ function playLevel(li, parts, maxSec) {
   let t = 1, minD = 1e9;
   for (let i = 0; i < 60 * maxSec; i++) {
     t += 1000 / 60; app.loop(t);
-    const b = app.state.ball;
+    const b = app.state.bodies[0];
     minD = Math.min(minD, Math.hypot(b.x - g.x, b.y - g.y));
     if (app.state.mode !== 'run') break;
   }
@@ -312,7 +312,7 @@ console.log('\n\x1b[1m== 步进器 ==\x1b[0m');
 test('帧率无关：30fps 与 120fps 轨迹一致', () => {
   const build = () => {
     setLevel({ start: { x: 60, y: 460 }, goal: { x: 900, y: 900, r: 1 }, terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }] });
-    app.state.ball.material = 'ferro'; app.updateBallPhysics();
+    app.state.bodies[0].material = 'ferro'; app.updateBallPhysics();
     part('ramp', { x: 60, y: 470 }, { x: 240, y: 430 });
     part('magnet', { x: 400, y: 300 }, { x: 480, y: 300 });
     part('bouncy', { x: 500, y: 470 }, { x: 620, y: 470 });
@@ -325,7 +325,7 @@ test('帧率无关：30fps 与 120fps 轨迹一致', () => {
     let t = 1;
     app.loop(t);                         // 预热
     for (let i = 0; i < fps * 2; i++) { t += 1000 / fps; app.loop(t); }
-    return { ...app.state.ball, e: app.state.elapsed };
+    return { ...app.state.bodies[0], e: app.state.elapsed };
   };
   const a = runFps(30), b = runFps(120);
   near(a.e, 2.0, 0.05, '30fps 模拟时间');
@@ -352,7 +352,7 @@ test('小球静止 3 秒自动暂停', () => {
 test('physicsStep 自清理 contacts（重复直接调用不累积）', () => {
   setLevel({ start: { x: 480, y: 300 }, terrain: [{ a: { x: 0, y: 500 }, b: { x: 960, y: 500 } }], goal: { x: 900, y: 900, r: 1 } });
   for (let i = 0; i < 240; i++) app.physicsStep(DT);   // 不手动清空
-  const n = app.state.ball.contacts.length;
+  const n = app.state.bodies[0].contacts.length;
   ok(n <= 1, `contacts 累积到 ${n} 条`);
   return `${n} 条接触`;
 });
@@ -361,7 +361,7 @@ test('静止在弹板上不再无休止微弹跳', () => {
   setLevel({ start: { x: 480, y: 480 }, goal: { x: 900, y: 900, r: 1 } });
   part('bouncy', { x: 200, y: 500 }, { x: 760, y: 500 });
   run(4);
-  const b = app.state.ball;
+  const b = app.state.bodies[0];
   ok(Math.abs(b.vy) < 2, `仍在弹跳 vy=${b.vy.toFixed(1)}`);
   near(b.y, 500 - b.r, 0.6, '静止高度');
   return `vy=${b.vy.toFixed(2)} y=${b.y.toFixed(1)}`;
@@ -371,8 +371,8 @@ test('传送带把小球加速到带速', () => {
   setLevel({ start: { x: 120, y: 470 }, goal: { x: 900, y: 900, r: 1 }, terrain: [{ a: { x: 0, y: 500 }, b: { x: 960, y: 500 } }] });
   part('belt', { x: 100, y: 500 }, { x: 900, y: 500 }, { speed: 400 });
   run(1.5);   // 2.5s 时小球已滑出传送带末端
-  near(app.state.ball.vx, 400, 10, '传送带末速');
-  return `vx=${app.state.ball.vx.toFixed(0)}`;
+  near(app.state.bodies[0].vx, 400, 10, '传送带末速');
+  return `vx=${app.state.bodies[0].vx.toFixed(0)}`;
 });
 
 test('静摩擦：高摩擦面（挡板）上不下滑', () => {
@@ -389,9 +389,9 @@ test('静摩擦：高摩擦面（挡板）上不下滑', () => {
     terrain: [{ a: { x: 100, y: 250 }, b: { x: 700, y: 250 + 600 * Math.tan(th2) } }],
   });
   run(2.0);                       // 先落稳
-  const x0 = app.state.ball.x, y0 = app.state.ball.y;
+  const x0 = app.state.bodies[0].x, y0 = app.state.bodies[0].y;
   run(1.5);                       // 再观察 1.5s 是否有蠕动
-  const moved = Math.hypot(app.state.ball.x - x0, app.state.ball.y - y0);
+  const moved = Math.hypot(app.state.bodies[0].x - x0, app.state.bodies[0].y - y0);
   ok(moved < 0.5, `14° 斜面（<atan0.30）上蠕动了 ${moved.toFixed(2)}px`);
   return `1.5s 内位移 ${moved.toFixed(3)}px`;
 });
@@ -399,11 +399,11 @@ test('静摩擦：高摩擦面（挡板）上不下滑', () => {
 test('电场：正电荷沿 push 方向加速，负电荷反向', () => {
   const probe = (material) => {
     setLevel({ start: { x: 300, y: 300 }, goal: { x: 900, y: 900, r: 1 } });
-    app.state.ball.material = material; app.updateBallPhysics();
+    app.state.bodies[0].material = material; app.updateBallPhysics();
     part('efield', { x: 100, y: 340 }, { x: 500, y: 340 }, { efieldDir: 'push', efield: 4000 });
-    app.state.ball.x = 300; app.state.ball.y = 340; app.state.ball.vx = 0; app.state.ball.vy = 0;
+    app.state.bodies[0].x = 300; app.state.bodies[0].y = 340; app.state.bodies[0].vx = 0; app.state.bodies[0].vy = 0;
     app.physicsStep(DT);
-    return app.state.ball.vx / DT;
+    return app.state.bodies[0].vx / DT;
   };
   const aPos = probe('positive'), aNeg = probe('negative');
   ok(aPos > 1000, `正电荷加速度异常 ${aPos}`);
@@ -417,10 +417,10 @@ test('V 形槽底静止不抖动', () => {
   part('ramp', { x: 300, y: 300 }, { x: 480, y: 470 });
   part('ramp', { x: 660, y: 300 }, { x: 480, y: 470 });
   run(2);
-  const y1 = app.state.ball.y, x1 = app.state.ball.x;
+  const y1 = app.state.bodies[0].y, x1 = app.state.bodies[0].x;
   run(1);
   noNaN('v-groove');
-  const drift = Math.hypot(app.state.ball.x - x1, app.state.ball.y - y1);
+  const drift = Math.hypot(app.state.bodies[0].x - x1, app.state.bodies[0].y - y1);
   ok(drift < 1.5, `V 槽内漂移 ${drift.toFixed(2)}px`);
   return `漂移 ${drift.toFixed(2)}px`;
 });
@@ -488,15 +488,15 @@ test('参考答案：有答案的关卡都能按答案跑通（且不超预算�
 test('电场：单点吸引（正吸负斥、随距离衰减、超距失效）', () => {
   const probe = (mat, d) => {
     setLevel({ start: { x: 400, y: 300 }, goal: { x: 900, y: 900, r: 1 } });
-    app.state.ball.material = mat; app.updateBallPhysics();
+    app.state.bodies[0].material = mat; app.updateBallPhysics();
     app.state.parts = [];
     // 力心固定在 (570,300)
     part('efield', { x: 470, y: 300 }, { x: 670, y: 300 }, { efieldDir: 'attract', efield: 4000 });
-    app.state.ball.x = 570 - d; app.state.ball.y = 300;
-    app.state.ball.vx = 0; app.state.ball.vy = 0; app.state.ball.emForces = [];
+    app.state.bodies[0].x = 570 - d; app.state.bodies[0].y = 300;
+    app.state.bodies[0].vx = 0; app.state.bodies[0].vy = 0; app.state.bodies[0].emForces = [];
     app.physicsStep(DT);
-    const f = app.state.ball.emForces.find((e) => e.type === 'efield');
-    return { a: app.state.ball.vx / DT, f: f ? f.magnitude : 0 };
+    const f = app.state.bodies[0].emForces.find((e) => e.type === 'efield');
+    return { a: app.state.bodies[0].vx / DT, f: f ? f.magnitude : 0 };
   };
   const p100 = probe('positive', 100), p300 = probe('positive', 300);
   const neg = probe('negative', 100), far = probe('positive', 600);
@@ -537,7 +537,7 @@ test('活塞：上行时把静止的小球顶起来', () => {
   let maxUp = 0;
   for (let i = 0; i < 240; i++) {
     app.physicsStep(DT);
-    maxUp = Math.min(maxUp, app.state.ball.vy);
+    maxUp = Math.min(maxUp, app.state.bodies[0].vy);
   }
   ok(maxUp < -60, `没有被顶起来 vy=${maxUp.toFixed(1)}`);
   return `最大上行速度 ${(-maxUp).toFixed(0)} px/s`;
@@ -546,11 +546,11 @@ test('活塞：上行时把静止的小球顶起来', () => {
 test('尖刺：碰到判定失败', () => {
   setLevel({ start: { x: 300, y: 300 }, goal: { x: 900, y: 900, r: 1 } });
   part('spike', { x: 300, y: 340 }, { x: 420, y: 340 });
-  app.state.ball.x = 320; app.state.ball.y = 328; app.state.ball.vx = 0; app.state.ball.vy = 0;
+  app.state.bodies[0].x = 320; app.state.bodies[0].y = 328; app.state.bodies[0].vx = 0; app.state.bodies[0].vy = 0;
   app.physicsStep(DT);
-  ok(app.state.ball.stabbed === true, '没有触发尖刺判定');
+  ok(app.state.bodies[0].stabbed === true, '没有触发尖刺判定');
   app.resetBall();
-  ok(app.state.ball.stabbed === false, 'resetBall 没有清掉尖刺标记');
+  ok(app.state.bodies[0].stabbed === false, 'resetBall 没有清掉尖刺标记');
   return '判定与重置正常';
 });
 
@@ -691,10 +691,10 @@ test('电路：通电的门让路，断电的门挡球', () => {
       { type: 'wire', a: { x: 300, y: 520 }, b: { x: 120, y: 470 }, cost: 10, cd: 0 },
     ];
     app.eval('updateCircuit(0)');
-    app.state.ball.x = 200; app.state.ball.y = 480; app.state.ball.vx = 400; app.state.ball.vy = 0;
+    app.state.bodies[0].x = 200; app.state.bodies[0].y = 480; app.state.bodies[0].vx = 400; app.state.bodies[0].vy = 0;
     app.state.mode = 'run';
     for (let i = 0; i < 120; i++) app.eval('stepSimulation(1/60)');
-    return app.state.ball.x;
+    return app.state.bodies[0].x;
   };
   const blocked = build(false);
   const passed = build(true);
@@ -808,12 +808,11 @@ test('方块：摩擦系数决定滑不滑得动', () => {
     a3.state.allLevels = [lv]; a3.state.li = 0; a3.state.learnOn = false;
     a3.state.parts = []; a3.state.devMode = true;
     a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
-    a3.state.ball.x = -5000; a3.state.ball.y = -5000;      /* 主角挪开，别让它推方块 */
-    const box0 = a3.state.bodies.find((b) => !b.player);
+    const box0 = a3.state.bodies[0];
     const b0 = { x: box0.x, y: box0.y };
     a3.state.mode = 'run';
     for (let i = 0; i < 720; i++) a3.eval('physicsStep(1/240)');
-    const b = a3.state.bodies.find((x) => !x.player);
+    const b = a3.state.bodies[0];
     return { moved: Math.hypot(b.x - b0.x, b.y - b0.y), v: Math.hypot(b.vx, b.vy) };
   };
   const stick = run(0.8);     /* tan30≈0.58 < 0.8 → 应该停住 */
@@ -838,11 +837,34 @@ test('方块：可以放多个，各自摩擦系数独立', () => {
   }];
   a3.state.li = 0; a3.state.learnOn = false; a3.state.parts = []; a3.state.devMode = true;
   a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
-  a3.state.ball.x = -5000; a3.state.ball.y = -5000;
-  const boxes = a3.state.bodies.filter((b) => !b.player);
+  const boxes = a3.state.bodies;
   ok(boxes.length === 3, `方块数量不对 ${boxes.length}`);
   ok(boxes[1].mu === 0.1 && boxes[2].w === 30, '每个方块的尺寸/摩擦没独立保存');
   return '3 个方块，参数各自独立（主角也在同一张表里）';
+});
+
+test('去中心化：没有主角对象，任何物体进终点都算通关', () => {
+  const a3 = loadApp();
+  a3.state.customLevels = [{
+    name: 'any', budget: 9999, refCost: 999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 100, y: 120 }, goal: { x: 820, y: 480, r: 30 },
+    terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],
+    bodies: [
+      { shape: 'box', x: 300, y: 480, w: 44, h: 44, mu: 0.5, material: 'plastic' },
+      { shape: 'circle', x: 810, y: 480, size: 'medium', material: 'wood' },
+    ],
+  }];
+  a3.state.learnOn = false;
+  a3.eval('loadLevel')(a3.BUILTIN_LEVELS.length);
+  ok(a3.state.ball === undefined, 'state.ball 不该再存在');
+  ok(a3.state.bodies.length === 2, `物体数量不对 ${a3.state.bodies.length}`);
+  ok(a3.state.bodies.every((b) => b.player === undefined), '不该再有 player 标记');
+  /* 圆形物体本来就在终点里：一步都不用走就该结算 */
+  a3.state.mode = 'run'; a3.state.running = true;
+  a3.eval('stepSimulation(1/60)');
+  ok(a3.state.mode === 'done', '任何物体进终点都应该结算');
+  return '无主角字段，任意物体通关';
 });
 
 test('物体统一：方形也能当主角，圆形也能当普通物体', () => {
@@ -859,14 +881,14 @@ test('物体统一：方形也能当主角，圆形也能当普通物体', () =>
   }];
   a3.state.learnOn = false;
   a3.eval('loadLevel')(a3.BUILTIN_LEVELS.length);
-  ok(a3.state.ball.player && a3.state.ball.shape === 'box', '方形主角没生效');
+  ok(a3.state.bodies[0].shape === 'box', '方形物体没生效');
   ok(a3.state.bodies.length === 2, `物体数量不对 ${a3.state.bodies.length}`);
   /* 直接把方形主角按到终点上，应该判定送达 */
   a3.state.mode = 'run'; a3.state.running = true;
-  a3.state.ball.x = 840; a3.state.ball.y = 480;
+  a3.state.bodies[0].x = 840; a3.state.bodies[0].y = 480;
   a3.eval('stepSimulation(1/60)');
-  ok(a3.state.mode === 'done', '方形主角碰到终点没有结算');
-  return '方形主角 + 圆形物件，同一张表';
+  ok(a3.state.mode === 'done', '方形物体碰到终点没有结算');
+  return '方形和圆形在同一张表，任何物体都能通关';
 });
 
 test('物体统一：给方块换材质，它就和圆形一样吃电场', () => {
@@ -882,9 +904,8 @@ test('物体统一：给方块换材质，它就和圆形一样吃电场', () =>
     a3.state.learnOn = false;
     a3.eval('loadLevel')(a3.BUILTIN_LEVELS.length);
     a3.state.parts = [{ type: 'efield', a: { x: 460, y: 300 }, b: { x: 560, y: 300 }, efield: 5000, efieldDir: 'attract', cost: 30, cd: 0 }];
-    a3.state.ball.x = -3000; a3.state.ball.y = -3000;   /* 主角让开 */
     a3.state.mode = 'run';
-    const b = a3.state.bodies.find((x) => !x.player);
+    const b = a3.state.bodies[0];
     const x0 = b.x;
     for (let i = 0; i < 120; i++) a3.eval('physicsStep(1/240)');
     return Math.abs(b.x - x0);
@@ -894,27 +915,6 @@ test('物体统一：给方块换材质，它就和圆形一样吃电场', () =>
   ok(charged > 2, `带电方块没被电场拉动：只挪了 ${charged.toFixed(1)}px`);
   ok(neutral < 0.6, `中性方块不该被电场拉动：挪了 ${neutral.toFixed(1)}px`);
   return `带电方块 ${charged.toFixed(0)}px / 中性方块 ${neutral.toFixed(1)}px`;
-});
-
-test('物体统一：设为主角可以换人，终点跟着新主角', () => {
-  const a3 = loadApp();
-  a3.state.customLevels = [{
-    name: 'player', budget: 9999, refCost: 999,
-    defaultBall: { material: 'plastic', size: 'medium' },
-    start: { x: 100, y: 200 }, goal: { x: 880, y: 480, r: 28 },
-    terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],
-    bodies: [{ shape: 'circle', x: 500, y: 470, size: 'medium', material: 'wood' }],
-  }];
-  a3.state.learnOn = false;
-  a3.eval('loadLevel')(a3.BUILTIN_LEVELS.length);
-  const oldP = a3.state.ball;
-  const other = a3.state.bodies.find((b) => !b.player);
-  a3.state.selBody = other;
-  a3.eval('makePlayer(state.selBody)');
-  ok(a3.state.ball === other, '主角没有换成新物体');
-  ok(!oldP.player && other.player, '主角标记没转移');
-  ok(a3.state.ball.x === a3.currentLevel().start.x, '新主角没有回到起点');
-  return '主角换成圆形物件';
 });
 
 test('方块之间会碰撞，且能叠着站住', () => {
@@ -962,11 +962,10 @@ test('方块受力：同一斜面上每块单独算 N / f / a', () => {
   }];
   a3.state.li = 0; a3.state.learnOn = false; a3.state.parts = []; a3.state.devMode = true;
   a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
-  a3.state.ball.x = -5000; a3.state.ball.y = -5000;      /* 主角别去撞方块 */
   a3.state.mode = 'run';
   for (let i = 0; i < 240; i++) a3.eval('physicsStep(1/240)');
-  const b0 = a3.state.bodies.filter((b) => !b.player)[0];
-  const b1 = a3.state.bodies.filter((b) => !b.player)[1];
+  const b0 = a3.state.bodies[0];
+  const b1 = a3.state.bodies[1];
   const s0 = a3.eval('bodyStatics')(b0);
   const s1 = a3.eval('bodyStatics')(b1);
   const m0 = a3.eval('bodyMass')(b0);                   /* 40×40 → 1600/1936 */
@@ -993,12 +992,12 @@ test('小球推得动方块，方块也推得动小球', () => {
   a3.state.devMode = false;
   a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
   const box = a3.state.bodies[0], x0 = box.x;
-  a3.state.ball.vx = 500; a3.state.ball.vy = 0;   /* 蹭着地面水平撞过去 */
+  a3.state.bodies[0].vx = 500; a3.state.bodies[0].vy = 0;   /* 蹭着地面水平撞过去 */
   a3.state.mode = 'run';
   for (let i = 0; i < 240; i++) a3.eval('physicsStep(1/240)');
   ok(box.x > x0 + 8, `球没推动方块：方块只挪了 ${(box.x - x0).toFixed(1)}px`);
-  ok(a3.state.ball.vx < 500, '撞击后小球没有减速');
-  return `方块被推 ${(box.x - x0).toFixed(0)}px，球速 500→${a3.state.ball.vx.toFixed(0)}`;
+  ok(a3.state.bodies[0].vx < 500, '撞击后小球没有减速');
+  return `方块被推 ${(box.x - x0).toFixed(0)}px，球速 500→${a3.state.bodies[0].vx.toFixed(0)}`;
 });
 
 test('方块怼到小球，小球会被顶飞', () => {
@@ -1013,7 +1012,7 @@ test('方块怼到小球，小球会被顶飞', () => {
   a3.state.li = 0; a3.state.learnOn = false; a3.state.parts = [];
   a3.state.devMode = false;
   a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
-  const ball = a3.state.ball, bx = ball.x;
+  const ball = a3.state.bodies[0], bx = ball.x;
   a3.state.bodies[0].vx = 420;                    /* 方块横着怼过来 */
   a3.state.mode = 'run';
   for (let i = 0; i < 120; i++) a3.eval('physicsStep(1/240)');
@@ -1049,7 +1048,7 @@ test('沙盒：关卡自带的装置也能选中、删除；重置会清空整�
   a3.eval('clearSandbox')();
   ok(a3.currentLevel().terrain.length === 0, '沙盒清空后还有地形');
   ok(a3.state.parts.length === 0, '沙盒清空后还有装置');
-  ok(a3.state.bodies.length === 1 && a3.state.bodies[0].player, '沙盒清空后应只剩主角');
+  ok(a3.state.bodies.length === 1, `沙盒清空后应只剩一个物体，实际 ${a3.state.bodies.length}`);
   return '可选可删，重置即清空';
 });
 
@@ -1080,19 +1079,19 @@ test('方块：画布放置多块 + 撤销 / 重做', () => {
   setLevel({ terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }] });
   app.state.devMode = false;
   app.pushUndo();
-  const before = app.state.bodies.filter((b) => !b.player).length;
+  const before = app.state.bodies.length;
   const b1 = app.addBodyAt(200, 470);
   const b2 = app.addBodyAt(420, 470);
-  const added = app.state.bodies.filter((b) => !b.player).length;
+  const added = app.state.bodies.length;
   ok(added === before + 2, `放置后应多 2 块，实际 ${added - before}`);
   ok(b1 !== b2 && b1.mu === b2.mu, '两块应该是独立对象');
   app.state.mode = 'run'; app.state.running = true;
   run(0.8);
   ok(!app.bodyStatics(b1).air && !app.bodyStatics(b2).air, '两块都应该落到地面上');
   app.undo();
-  ok(app.state.bodies.filter((b) => !b.player).length === before, `撤销后应回到 ${before} 块`);
+  ok(app.state.bodies.length === before, `撤销后应回到 ${before} 块`);
   app.redo();
-  ok(app.state.bodies.filter((b) => !b.player).length === before + 2, '重做后应恢复 2 块');
+  ok(app.state.bodies.length === before + 2, '重做后应恢复 2 块');
   app.state.mode = 'edit'; app.state.running = false;
   return '2 块落地，撤销/重做都对';
 });
@@ -1101,7 +1100,7 @@ console.log('\n\x1b[1m== 性能基准 ==\x1b[0m');
 
 test('物理吞吐：复杂场景每秒物理步数', () => {
   setLevel({ start: { x: 60, y: 460 }, goal: { x: 900, y: 900, r: 1 }, terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }] });
-  app.state.ball.material = 'ferro'; app.updateBallPhysics();
+  app.state.bodies[0].material = 'ferro'; app.updateBallPhysics();
   // 12 个装置，混合所有类型
   part('ramp', { x: 120, y: 380 }, { x: 300, y: 470 });
   part('spring', { x: 300, y: 470 }, { x: 380, y: 470 });
@@ -1120,7 +1119,7 @@ test('物理吞吐：复杂场景每秒物理步数', () => {
   for (let i = 0; i < N; i++) app.physicsStep(DT);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   const perSec = N / (ms / 1000);
-  ok(Number.isFinite(app.state.ball.x), 'bench 中出现 NaN');
+  ok(Number.isFinite(app.state.bodies[0].x), 'bench 中出现 NaN');
   return `${Math.round(perSec).toLocaleString()} 步/秒 · ${N} 步 ${ms.toFixed(0)}ms · ${(ms * 1000 / N).toFixed(2)}µs/步`;
 });
 

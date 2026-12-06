@@ -44,9 +44,7 @@ function loadLevelInto(app, level) {
   /* 不要用 devMode 来跳过预算：开发者模式现在等于沙盒（不判定终点） */
   app.state.devMode = false;
   app.state.mode = 'edit';
-  const ball = lv.defaultBall || {};
-  app.state.ball.material = ball.material || 'plastic';
-  app.state.ball.size = ball.size || 'medium';
+  lv.defaultBall = lv.defaultBall || { material: 'plastic', size: 'medium' };
   app.eval('updateBallPhysics()');
   app.eval('resetBall()');
   return lv;
@@ -123,7 +121,7 @@ function simulateLevel({ level, seconds }) {
   const frames = Math.round(secs * 60);
   for (let i = 0; i < frames; i++) {
     app.eval('stepSimulation(1/60)');
-    const b = app.state.ball;
+    const b = app.state.bodies[0] || { x: 0, y: 0 };
     minY = Math.min(minY, b.y); maxY = Math.max(maxY, b.y);
     minX = Math.min(minX, b.x); maxX = Math.max(maxX, b.x);
     if (app.state.mode === 'done') { reachedAt = app.state.elapsed; break; }
@@ -137,7 +135,7 @@ function simulateLevel({ level, seconds }) {
     cost: app.totalCost(),
     budget: lv.budget,
     overBudget: app.totalCost() > lv.budget,
-    ball: { x: +app.state.ball.x.toFixed(1), y: +app.state.ball.y.toFixed(1) },
+    ball: app.state.bodies[0] ? { x: +app.state.bodies[0].x.toFixed(1), y: +app.state.bodies[0].y.toFixed(1) } : null,
     bounds: { minX: +minX.toFixed(0), maxX: +maxX.toFixed(0), minY: +minY.toFixed(0), maxY: +maxY.toFixed(0) },
     offscreen: minY < -8 || maxY > 608 || minX < -60 || maxX > 1020,
   };
