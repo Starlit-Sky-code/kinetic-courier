@@ -808,10 +808,12 @@ test('方块：摩擦系数决定滑不滑得动', () => {
     a3.state.allLevels = [lv]; a3.state.li = 0; a3.state.learnOn = false;
     a3.state.parts = []; a3.state.devMode = true;
     a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
-    const b0 = { x: a3.state.bodies[0].x, y: a3.state.bodies[0].y };
+    a3.state.ball.x = -5000; a3.state.ball.y = -5000;      /* 主角挪开，别让它推方块 */
+    const box0 = a3.state.bodies.find((b) => !b.player);
+    const b0 = { x: box0.x, y: box0.y };
     a3.state.mode = 'run';
     for (let i = 0; i < 720; i++) a3.eval('physicsStep(1/240)');
-    const b = a3.state.bodies[0];
+    const b = a3.state.bodies.find((x) => !x.player);
     return { moved: Math.hypot(b.x - b0.x, b.y - b0.y), v: Math.hypot(b.vx, b.vy) };
   };
   const stick = run(0.8);     /* tan30≈0.58 < 0.8 → 应该停住 */
@@ -836,9 +838,83 @@ test('方块：可以放多个，各自摩擦系数独立', () => {
   }];
   a3.state.li = 0; a3.state.learnOn = false; a3.state.parts = []; a3.state.devMode = true;
   a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
-  ok(a3.state.bodies.length === 3, `方块数量不对 ${a3.state.bodies.length}`);
-  ok(a3.state.bodies[1].mu === 0.1 && a3.state.bodies[2].w === 30, '每个方块的尺寸/摩擦没独立保存');
-  return '3 个方块，参数各自独立';
+  a3.state.ball.x = -5000; a3.state.ball.y = -5000;
+  const boxes = a3.state.bodies.filter((b) => !b.player);
+  ok(boxes.length === 3, `方块数量不对 ${boxes.length}`);
+  ok(boxes[1].mu === 0.1 && boxes[2].w === 30, '每个方块的尺寸/摩擦没独立保存');
+  return '3 个方块，参数各自独立（主角也在同一张表里）';
+});
+
+test('物体统一：方形也能当主角，圆形也能当普通物体', () => {
+  const a3 = loadApp();
+  a3.state.customLevels = [{
+    name: 'swap', budget: 9999, refCost: 999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 120, y: 300 }, goal: { x: 840, y: 480, r: 30 },
+    terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }, { a: { x: 600, y: 520 }, b: { x: 960, y: 420 } }],
+    bodies: [
+      { shape: 'box', player: true, x: 120, y: 300, w: 52, h: 52, mu: 0.2, material: 'plastic' },
+      { shape: 'circle', x: 420, y: 470, size: 'medium', material: 'metal' },
+    ],
+  }];
+  a3.state.learnOn = false;
+  a3.eval('loadLevel')(a3.BUILTIN_LEVELS.length);
+  ok(a3.state.ball.player && a3.state.ball.shape === 'box', '方形主角没生效');
+  ok(a3.state.bodies.length === 2, `物体数量不对 ${a3.state.bodies.length}`);
+  /* 直接把方形主角按到终点上，应该判定送达 */
+  a3.state.mode = 'run'; a3.state.running = true;
+  a3.state.ball.x = 840; a3.state.ball.y = 480;
+  a3.eval('stepSimulation(1/60)');
+  ok(a3.state.mode === 'done', '方形主角碰到终点没有结算');
+  return '方形主角 + 圆形物件，同一张表';
+});
+
+test('物体统一：给方块换材质，它就和圆形一样吃电场', () => {
+  const a3 = loadApp();
+  const mk = (material) => {
+    a3.state.customLevels = [{
+      name: 'charge', budget: 9999, refCost: 999,
+      defaultBall: { material: 'plastic', size: 'medium' },
+      start: { x: 900, y: 120 }, goal: { x: 950, y: 120, r: 20 },
+      terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],
+      bodies: [{ shape: 'box', x: 300, y: 480, w: 44, h: 44, mu: 0.2, material }],
+    }];
+    a3.state.learnOn = false;
+    a3.eval('loadLevel')(a3.BUILTIN_LEVELS.length);
+    a3.state.parts = [{ type: 'efield', a: { x: 460, y: 300 }, b: { x: 560, y: 300 }, efield: 5000, efieldDir: 'attract', cost: 30, cd: 0 }];
+    a3.state.ball.x = -3000; a3.state.ball.y = -3000;   /* 主角让开 */
+    a3.state.mode = 'run';
+    const b = a3.state.bodies.find((x) => !x.player);
+    const x0 = b.x;
+    for (let i = 0; i < 120; i++) a3.eval('physicsStep(1/240)');
+    return Math.abs(b.x - x0);
+  };
+  const charged = mk('positive');
+  const neutral = mk('plastic');
+  ok(charged > 2, `带电方块没被电场拉动：只挪了 ${charged.toFixed(1)}px`);
+  ok(neutral < 0.6, `中性方块不该被电场拉动：挪了 ${neutral.toFixed(1)}px`);
+  return `带电方块 ${charged.toFixed(0)}px / 中性方块 ${neutral.toFixed(1)}px`;
+});
+
+test('物体统一：设为主角可以换人，终点跟着新主角', () => {
+  const a3 = loadApp();
+  a3.state.customLevels = [{
+    name: 'player', budget: 9999, refCost: 999,
+    defaultBall: { material: 'plastic', size: 'medium' },
+    start: { x: 100, y: 200 }, goal: { x: 880, y: 480, r: 28 },
+    terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }],
+    bodies: [{ shape: 'circle', x: 500, y: 470, size: 'medium', material: 'wood' }],
+  }];
+  a3.state.learnOn = false;
+  a3.eval('loadLevel')(a3.BUILTIN_LEVELS.length);
+  const oldP = a3.state.ball;
+  const other = a3.state.bodies.find((b) => !b.player);
+  a3.state.selBody = other;
+  a3.eval('makePlayer(state.selBody)');
+  ok(a3.state.ball === other, '主角没有换成新物体');
+  ok(!oldP.player && other.player, '主角标记没转移');
+  ok(a3.state.ball.x === a3.currentLevel().start.x, '新主角没有回到起点');
+  return '主角换成圆形物件';
 });
 
 test('方块之间会碰撞，且能叠着站住', () => {
@@ -886,11 +962,14 @@ test('方块受力：同一斜面上每块单独算 N / f / a', () => {
   }];
   a3.state.li = 0; a3.state.learnOn = false; a3.state.parts = []; a3.state.devMode = true;
   a3.eval('updateBallPhysics()'); a3.eval('resetBall()');
+  a3.state.ball.x = -5000; a3.state.ball.y = -5000;      /* 主角别去撞方块 */
   a3.state.mode = 'run';
   for (let i = 0; i < 240; i++) a3.eval('physicsStep(1/240)');
-  const s0 = a3.eval('bodyStatics(state.bodies[0])');
-  const s1 = a3.eval('bodyStatics(state.bodies[1])');
-  const m0 = a3.eval('bodyMass(state.bodies[0])');      /* 40×40 → 1600/1936 */
+  const b0 = a3.state.bodies.filter((b) => !b.player)[0];
+  const b1 = a3.state.bodies.filter((b) => !b.player)[1];
+  const s0 = a3.eval('bodyStatics')(b0);
+  const s1 = a3.eval('bodyStatics')(b1);
+  const m0 = a3.eval('bodyMass')(b0);                   /* 40×40 → 1600/1936 */
   near(s0.theta, th * 180 / Math.PI, 3, '倾角算错了');
   near(s0.N, 1500 * m0 * cos, 60, 'N = mg·cosθ');
   ok(!s0.slide && s0.a < 1, `μ=0.8 应该静止，实际 a=${s0.a.toFixed(1)}`);
@@ -970,7 +1049,7 @@ test('沙盒：关卡自带的装置也能选中、删除；重置会清空整�
   a3.eval('clearSandbox')();
   ok(a3.currentLevel().terrain.length === 0, '沙盒清空后还有地形');
   ok(a3.state.parts.length === 0, '沙盒清空后还有装置');
-  ok(a3.state.bodies.length === 0, '沙盒清空后还有方块');
+  ok(a3.state.bodies.length === 1 && a3.state.bodies[0].player, '沙盒清空后应只剩主角');
   return '可选可删，重置即清空';
 });
 
@@ -1001,17 +1080,19 @@ test('方块：画布放置多块 + 撤销 / 重做', () => {
   setLevel({ terrain: [{ a: { x: 0, y: 520 }, b: { x: 960, y: 520 } }] });
   app.state.devMode = false;
   app.pushUndo();
+  const before = app.state.bodies.filter((b) => !b.player).length;
   const b1 = app.addBodyAt(200, 470);
   const b2 = app.addBodyAt(420, 470);
-  ok(app.state.bodies.length === 2, `放置后应有 2 块，实际 ${app.state.bodies.length}`);
+  const added = app.state.bodies.filter((b) => !b.player).length;
+  ok(added === before + 2, `放置后应多 2 块，实际 ${added - before}`);
   ok(b1 !== b2 && b1.mu === b2.mu, '两块应该是独立对象');
   app.state.mode = 'run'; app.state.running = true;
   run(0.8);
   ok(!app.bodyStatics(b1).air && !app.bodyStatics(b2).air, '两块都应该落到地面上');
   app.undo();
-  ok(app.state.bodies.length === 0, `撤销后应清空，实际 ${app.state.bodies.length}`);
+  ok(app.state.bodies.filter((b) => !b.player).length === before, `撤销后应回到 ${before} 块`);
   app.redo();
-  ok(app.state.bodies.length === 2, `重做后应恢复 2 块，实际 ${app.state.bodies.length}`);
+  ok(app.state.bodies.filter((b) => !b.player).length === before + 2, '重做后应恢复 2 块');
   app.state.mode = 'edit'; app.state.running = false;
   return '2 块落地，撤销/重做都对';
 });

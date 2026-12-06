@@ -132,6 +132,42 @@ inject = """
       refreshBodyList();refreshProps();
       state.mode='run';state.running=false;syncUI();render();
     }
+    if(scene==='charged'){
+      /* 同一套机制：方形和圆形都吃电场，材质决定谁动谁不动 */
+      const lv=currentLevel();
+      lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
+      lv.start={x:880,y:120};lv.goal={x:930,y:120,r:28};
+      lv.bodies=[
+        {shape:'box',x:300,y:490,w:44,h:44,mu:0.4,material:'positive'},
+        {shape:'box',x:700,y:490,w:44,h:44,mu:0.4,material:'plastic'},
+        {shape:'circle',x:500,y:300,size:'medium',material:'negative'}
+      ];
+      state.parts=[];
+      state.parts.push({type:'efield',a:{x:460,y:400},b:{x:560,y:400},efield:5000,efieldDir:'attract',cost:30,cd:0});
+      resetBall();
+      state.settings.autoPause=false;
+      state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
+      let tc=1;for(let i=0;i<60;i++){tc+=1000/60;loop(tc);}
+      state.running=false;refreshBodyList();
+      state.selBody=state.bodies[0];refreshProps();syncUI();render();
+    }
+    if(scene==='swap'){
+      /* 主角换成方形，原本的球变成普通圆形物体：两者可以直接互换 */
+      const lv=currentLevel();
+      lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];
+      lv.start={x:120,y:300};lv.goal={x:860,y:480,r:28};
+      lv.bodies=[
+        {shape:'box',player:true,x:120,y:300,w:52,h:52,mu:0.2,material:'plastic'},
+        {shape:'circle',x:420,y:470,size:'medium',material:'metal'},
+        {shape:'circle',x:620,y:470,size:'small',material:'negative'}
+      ];
+      state.parts=[];
+      resetBall();
+      state.settings.autoPause=false;
+      state.mode='run';state.running=true;state.elapsed=0;state.acc=0;state.lastT=0;
+      let ts2=1;for(let i=0;i<45;i++){ts2+=1000/60;loop(ts2);}
+      state.running=false;refreshBodyList();state.selBody=state.bodies[1];refreshProps();syncUI();render();
+    }
     if(scene==='push'){
       const lv=currentLevel();
       lv.terrain=[{a:{x:0,y:520},b:{x:960,y:520}}];

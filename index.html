@@ -53,7 +53,7 @@
 <!-- 主体内容 -->
 <div class="main">
   <aside class="status-rail" id="statusRail">
-    <div class="sr-head">小球</div>
+    <div class="sr-head">物体</div>
     <div class="sr-avatar"><canvas id="srBallCv" width="132" height="132"></canvas></div>
     <div class="sr-name" id="srName">—</div>
     <div class="sr-sub" id="srSub">—</div>
@@ -122,7 +122,7 @@
   <aside class="sidebar">
     <div class="tabs">
       <span class="tab-rail" id="tabRail" aria-hidden="true"></span>
-      <button class="tab on" data-panel="tabBall"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>小球</button>
+      <button class="tab on" data-panel="tabBall"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/></svg>物体</button>
       <button class="tab" data-panel="tabMech"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>力学</button>
       <button class="tab" data-panel="tabEM"><svg viewBox="0 0 24 24"><path d="M6 4v10a6 6 0 0 0 12 0V4"/><path d="M6 4h4M14 4h4"/></svg>电磁</button>
       <button class="tab" data-panel="tabCirc"><svg viewBox="0 0 24 24"><path d="M2 12h5"/><circle cx="9.5" cy="12" r="2.2"/><path d="M11.7 12h4.6"/><path d="M18.5 9v6"/><path d="M16.3 12H22"/></svg>电路</button>
@@ -130,34 +130,43 @@
       <button class="tab" data-panel="tabSet"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置</button>
     </div>
     <div class="tab-content">
-      <!-- 小球配置 -->
+      <!-- 物体配置（圆形 / 方形同一套） -->
       <div class="tab-panel show" id="tabBall">
-        <div class="section-title ball">材质</div>
+        <div class="section-title ball">物体</div>
+        <div class="grid" id="partsBody"></div>
+        <div class="pinfo" id="bodyInfo"></div>
+        <div class="body-list" id="bodyList"></div>
+
+        <div class="section-title ball section-gap">形状</div>
+        <div class="seg-grid" id="objShape">
+          <button class="seg" data-shape="circle"><b>圆形</b><i>球 · 滚动</i></button>
+          <button class="seg" data-shape="box"><b>方形</b><i>块 · 滑动</i></button>
+        </div>
+
+        <div class="section-title ball section-gap">材质</div>
         <div class="grid" id="ballMaterials"></div>
-        <div class="section-title ball section-gap">大小</div>
+        <div class="section-title ball section-gap">大小 / 尺寸</div>
         <div class="grid three" id="ballSizes"></div>
-        <button class="full" id="btnResetBall" style="margin-top:2px">重置为关卡默认</button>
+        <div class="field"><label>边长</label><input type="range" id="obj_w" min="24" max="120" step="4"><span class="pval" id="obj_w_v">44px</span></div>
+        <div class="field"><label>摩擦 μ</label><input type="range" id="obj_mu" min="0" max="1" step="0.05"><span class="pval" id="obj_mu_v">0.35</span></div>
+        <button class="full" id="btnMakePlayer" style="margin:2px 0 6px">设为主角</button>
+        <button class="full" id="btnResetBall">恢复关卡默认</button>
+
         <div class="section-title ball section-gap">显示</div>
         <button class="full toggle on" id="btnToggleForce" style="margin-bottom:6px">受力分析<span class="ind"></span></button>
+        <button class="full toggle on" id="btnToggleBodyForce" style="margin-bottom:6px">物体受力箭头<span class="ind"></span></button>
         <button class="full toggle on" id="btnToggleField" style="margin-bottom:6px">场可视化<span class="ind"></span></button>
         <button class="full toggle on" id="btnToggleTrail" style="margin-bottom:6px">运动轨迹<span class="ind"></span></button>
         <button class="full toggle on" id="btnToggleRef">参考线<span class="ind"></span></button>
       </div>
-      
+
       <!-- 力学装置 -->
       <div class="tab-panel" id="tabMech">
-        <div class="section-title">方块 / 物块</div>
-        <div class="grid" id="partsBody"></div>
-        <div class="pinfo" id="bodyInfo"></div>
-        <div class="body-list" id="bodyList"></div>
-        <button class="full toggle on" id="btnToggleBodyForce" style="margin-top:2px">方块受力箭头<span class="ind"></span></button>
-        <div class="seg-tip">点「放置方块」再点画布加一块（可连续放）；点画布上的方块能拖动、改边长和摩擦 μ。运行后每块单独算 N / f / a。</div>
-
-        <div class="section-title section-gap">力学装置</div>
+        <div class="section-title">力学装置</div>
         <div class="grid" id="partsMech"></div>
         <div class="btn-row"><button class="sm danger" id="btnClearAll">清空所有装置</button></div>
       </div>
-      
+
       <!-- 电磁与特殊装置 -->
       <div class="tab-panel" id="tabEM">
         <div class="section-title em">电磁装置</div>
@@ -290,7 +299,7 @@
       <div class="sm-logo">力</div>
       <div class="sm-titles">
         <h2>力学快递<span>电磁版</span></h2>
-        <p>拖拽画出轨道，用重力、弹力、电磁力把小球送进终点圈。</p>
+        <p>拖拽画出轨道，用重力、弹力、电磁力把主角送进终点圈。</p>
       </div>
     </div>
 
