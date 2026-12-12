@@ -2238,6 +2238,7 @@ window.addEventListener('keydown',e=>{
   if(e.key===' '&&state.mode==='run'){e.preventDefault();state.running=!state.running;if(state.running){state.stillT=0;state.stillPaused=false;}syncUI();}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();if(e.shiftKey)redo();else undo();}
   if(e.key==='Escape'){
+    if(settingsOpen()){closeSettings();return;}
     if(tutLayer.classList.contains('show')){endTutorial();return;}
     if($('startMenu').classList.contains('show')){closeStartMenu();return;}
     if(PW.open){closePreview();return;}
@@ -3612,13 +3613,16 @@ function openStartMenu(){
 }
 function closeStartMenu(){state.menuOpen=false;$('startMenu').classList.remove('show');}
 function startFromMenu(){closeStartMenu();if(!tutSeen())startTutorial();}
-function switchTab(id){const btn=document.querySelector('.tab[data-panel="'+id+'"]');if(btn)btn.click();}
+function switchTab(id){
+  if(id==='tabSet'){openSettings();return;}          /* 设置已经拆成单独一页 */
+  const btn=document.querySelector('.tab[data-panel="'+id+'"]');if(btn)btn.click();
+}
 $('btnMenu').addEventListener('click',openStartMenu);
 $('startMenu').addEventListener('click',e=>{if(e.target.id==='startMenu')closeStartMenu();});
 $('smStart').addEventListener('click',startFromMenu);
 $('smTutorial').addEventListener('click',()=>{closeStartMenu();startTutorial();});
-$('smLevels').addEventListener('click',()=>{closeStartMenu();switchTab('tabSet');setTimeout(()=>{const l=$('levelList');if(l)l.scrollIntoView({block:'center'});},140);});
-$('smSettings').addEventListener('click',()=>{closeStartMenu();switchTab('tabSet');});
+$('smLevels').addEventListener('click',()=>{closeStartMenu();openSettings('spLevels');});
+$('smSettings').addEventListener('click',()=>{closeStartMenu();openSettings();});
 $('smDev').addEventListener('click',()=>{closeStartMenu();state.devMode=true;refreshDevUI();syncUI();switchTab('tabDev');});
 $('smAboutBtn').addEventListener('click',()=>$('smAbout').classList.toggle('show'));
 $('smReset').addEventListener('click',()=>{
@@ -3746,7 +3750,7 @@ const TUT_STEPS=[
   {sel:'.stage',place:'right',title:'在画布上拖拽',
    text:'按住鼠标（或手指）在画布上拖出一条线段，松开就会放置当前选中的装置。第 1 关试试从左上往右下拖一条斜面，物体（默认小球）会顺着滑下去。'},
   {sel:'.tabs',place:'top',before:()=>switchTab('tabBall'),title:'底部装置库',
-   text:'装置都收在下面这条托盘里，按「物体 / 力学 / 电磁 / 电路 / 开发 / 设置」分成六类。点卡片不只是选中，还会弹出可拖动的动态预览，先看清楚再用；「清空所有装置」在托盘右上角。'},
+   text:'装置都收在下面这条托盘里，按「物体 / 力学 / 电磁 / 电路 / 开发」分成五类。点胶囊不只是选中，还会弹出可拖动的动态预览，先看清楚再用；「清空所有装置」在托盘右上角。显示、参数、关卡和预设题目都在顶栏的「⚙ 设置」里。'},
   {sel:'#btnRun',place:'bottom',title:'运行与单步',
    text:'画好轨道后点「运行」；想逐帧观察就点「单步」。空格键随时暂停 / 继续，「重置」让小球回到起点。'},
   {sel:'#dashboard',place:'left',title:'右侧实时数据',
@@ -4016,9 +4020,9 @@ async function aiSendDemo(text,image,box,wait){
     await aiSleep(8+Math.random()*10);
   }
   answer.innerHTML=aiFormat(c.answer);
-  if(aiBuildLevel(c.level)){
+  if(c.level&&aiBuildLevel(c.level)){
     const tag=document.createElement('div');
-    tag.className='ai-build';tag.textContent='已在左侧建模：'+c.level.name;
+    tag.className='ai-build';tag.textContent='已在左侧建模：'+(c.level.name||'场景');
     box.appendChild(tag);
   }
   aiScroll();
@@ -4102,15 +4106,15 @@ const PHYS_HINTS=['力','运动','速度','加速度','能量','电','磁','光'
 function aiPickCase(text,hasImage){
   const t=String(text||'');
   let best=null,score=0;
-  for(const c of DEMO_CASES){
-    if(!c.keys.length)continue;
-    const s=c.keys.reduce((n,k)=>n+(t.includes(k)?1:0),0);
+  for(const c of PRESETS){
+    if(!c.keys||!c.keys.length)continue;
+    const s=c.keys.reduce((n,k)=>n+(k&&t.indexOf(k)>=0?1:0),0);
     if(s>score){score=s;best=c;}
   }
   if(best)return{case:best,matched:true};
   /* 只传了图片、又没文字可匹配：轮流播题库里的例题（上传即出演示） */
   if(hasImage&&!t.trim()){
-    const pool=DEMO_CASES.filter(c=>c.id!=='generic');
+    const pool=PRESETS.filter(c=>c.id!=='generic');
     if(pool.length){
       const c=pool[AI.rotate%pool.length];
       AI.rotate=(AI.rotate+1)%pool.length;
@@ -4118,9 +4122,9 @@ function aiPickCase(text,hasImage){
     }
   }
   /* 没命中：像物理题就给通用解法，完全不像物理就直说 */
-  const looksPhysics=hasImage||PHYS_HINTS.some(k=>t.includes(k));
-  const generic=DEMO_CASES.find(c=>c.id==='generic');
-  return looksPhysics?{case:generic,matched:false}:{case:null,matched:false};
+  const looksPhysics=hasImage||PHYS_HINTS.some(k=>t.indexOf(k)>=0);
+  const generic=PRESETS.find(c=>c.id==='generic');
+  return (looksPhysics&&generic)?{case:generic,matched:false}:{case:null,matched:false};
 }
 const aiSleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 
@@ -4245,12 +4249,137 @@ document.querySelectorAll('.ms').forEach(b=>{
   b.addEventListener('click',()=>{if(b.dataset.mode==='learn')learnEnter();else learnExit();});
 });
 
+/* ===================================================================
+   设置：单独的一页
+   显示 / 参数 / 关卡 / 预设题目；预设题目可编辑并存在本地
+   =================================================================== */
+const PRESET_LS='lxkd_presets_v1';
+let PRESETS=[],presetSel=0;
+function defaultPresets(){
+  return DEMO_CASES.map(c=>({
+    id:c.id,title:c.title,keys:(c.keys||[]).slice(),
+    reasoning:(c.reasoning||[]).slice(),answer:c.answer||'',level:c.level||null,
+  }));
+}
+function loadPresets(){
+  try{
+    const raw=localStorage.getItem(PRESET_LS);
+    if(raw){
+      const j=JSON.parse(raw);
+      if(Array.isArray(j)&&j.length){
+        PRESETS=j.map((c,i)=>({
+          id:c.id||('p'+i),title:c.title||'未命名',
+          keys:Array.isArray(c.keys)?c.keys.filter(Boolean):String(c.keys||'').split(/[,，\s]+/).filter(Boolean),
+          reasoning:Array.isArray(c.reasoning)?c.reasoning.slice():String(c.reasoning||'').split('\n').filter(Boolean),
+          answer:c.answer||'',level:c.level||null,
+        }));
+        return;
+      }
+    }
+  }catch(e){}
+  PRESETS=defaultPresets();
+}
+function savePresets(){
+  try{
+    localStorage.setItem(PRESET_LS,JSON.stringify(PRESETS.map(c=>({
+      id:c.id,title:c.title,keys:c.keys,reasoning:c.reasoning,answer:c.answer,level:c.level,
+    }))));
+  }catch(e){}
+}
+function selectPreset(i){
+  presetSel=Math.max(0,Math.min(PRESETS.length-1,i));
+  renderPresetList();
+  const c=PRESETS[presetSel];
+  if(!c)return;
+  const set=(id,v)=>{const el=$(id);if(el)el.value=v;};
+  set('pr_title',c.title||'');
+  set('pr_keys',(c.keys||[]).join(', '));
+  set('pr_reasoning',(c.reasoning||[]).join('\n'));
+  set('pr_answer',c.answer||'');
+}
+function renderPresetList(){
+  const box=$('presetList');if(!box)return;
+  box.innerHTML='';
+  if(!PRESETS.length){
+    const e=document.createElement('div');e.className='sp-empty';e.textContent='还没有预设题目，点右下角「新建一条」。';
+    box.appendChild(e);return;
+  }
+  PRESETS.forEach((c,i)=>{
+    const b=document.createElement('button');
+    b.className='preset-item'+(i===presetSel?' on':'');
+    b.innerHTML='<span class="pi-n">'+(i+1)+'</span>'+(c.title||'未命名');
+    b.title=(c.keys||[]).join(' / ')||'（没有关键词，只会在轮播里出现）';
+    b.addEventListener('click',()=>selectPreset(i));
+    box.appendChild(b);
+  });
+}
+function readPresetForm(){
+  const c=PRESETS[presetSel];if(!c)return null;
+  const v=id=>{const el=$(id);return el?el.value:'';};
+  c.title=v('pr_title').trim()||'未命名';
+  c.keys=v('pr_keys').split(/[,，\s]+/).filter(Boolean);
+  c.reasoning=v('pr_reasoning').split('\n').map(x=>x.trim()).filter(Boolean);
+  c.answer=v('pr_answer');
+  return c;
+}
+function openSettings(sec){
+  const p=$('settingsPage');if(!p)return;
+  p.classList.add('show');p.setAttribute('aria-hidden','false');
+  refreshLevelList();
+  renderPresetList();
+  if(sec)selectSettingsTab(sec);
+}
+function closeSettings(){
+  const p=$('settingsPage');if(!p)return;
+  p.classList.remove('show');p.setAttribute('aria-hidden','true');
+}
+function settingsOpen(){
+  const p=$('settingsPage');return Boolean(p&&p.classList.contains('show'));
+}
+function selectSettingsTab(sec){
+  document.querySelectorAll('.sp-tab').forEach(b=>b.classList.toggle('on',b.dataset.sec===sec));
+  document.querySelectorAll('.sp-pane').forEach(p=>p.classList.toggle('show',p.id===sec));
+}
+document.querySelectorAll('.sp-tab').forEach(b=>{
+  b.addEventListener('click',()=>selectSettingsTab(b.dataset.sec));
+});
+if($('btnSettings'))$('btnSettings').addEventListener('click',()=>openSettings());
+if($('spClose'))$('spClose').addEventListener('click',closeSettings);
+if($('settingsPage'))$('settingsPage').addEventListener('click',e=>{if(e.target&&e.target.id==='settingsPage')closeSettings();});
+if($('pr_save'))$('pr_save').addEventListener('click',()=>{
+  const c=readPresetForm();if(!c)return;
+  savePresets();renderPresetList();
+  toast('已保存预设「'+c.title+'」');
+});
+if($('pr_add'))$('pr_add').addEventListener('click',()=>{
+  PRESETS.push({id:'p'+Date.now().toString(36),title:'新预设 '+(PRESETS.length+1),keys:[],
+    reasoning:['先把题目里能确定的量圈出来。'],answer:'**解题思路**：\n（在这里写讲解正文）',level:null});
+  presetSel=PRESETS.length-1;
+  savePresets();renderPresetList();selectPreset(presetSel);
+});
+if($('pr_del'))$('pr_del').addEventListener('click',()=>{
+  if(PRESETS.length<=1){toast('至少留一条预设');return;}
+  const c=PRESETS[presetSel];
+  if(!confirm('删除预设「'+(c?c.title:'')+'」？'))return;
+  PRESETS.splice(presetSel,1);
+  presetSel=Math.max(0,presetSel-1);
+  savePresets();renderPresetList();selectPreset(presetSel);
+});
+if($('spResetPresets'))$('spResetPresets').addEventListener('click',()=>{
+  if(!confirm('把预设题目恢复成内置那几条？你改过的文字会丢掉。'))return;
+  PRESETS=defaultPresets();presetSel=0;
+  try{localStorage.removeItem(PRESET_LS);}catch(e){}
+  renderPresetList();selectPreset(0);
+  toast('预设已恢复默认');
+});
+
 /* ============ 初始化 ============ */
 function init(){
   state.customLevels=loadCustomLevels();
   state.bestMap=JSON.parse(localStorage.getItem('lxkd_best_v20')||'{}');
   refreshLevels();
   buildBallMaterials();buildBallSizes();buildPartsGrid();setDockHint();
+  loadPresets();selectPreset(0);
   loadLevel(3); // 默认加载第 4 关，方便直接测试电场
   updateUndoRedo();refreshDevUI();
   // 菜单二级项的入场错峰：只写一次 --i，动画随 display 切换自然重放

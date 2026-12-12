@@ -293,7 +293,8 @@ inject = """
       document.body.appendChild(d);
       document.title='perf '+ms.toFixed(2);
     }
-    if(q.get('tab')){ try{ document.querySelector('.tab[data-panel="'+q.get('tab')+'"]').click(); tabRailSync(true); }catch(e){} }
+    if(q.get('tab')){ try{ switchTab(q.get('tab')); tabRailSync(true); }catch(e){} }
+    if(q.get('settings')){ try{ openSettings(q.get('settings')); }catch(e){} }
     if(q.get('level')){
       try{ state.devMode=true; loadLevel(+q.get('level')-1); state.selected=null; refreshProps(); syncUI(); render(); }catch(e){}
     }

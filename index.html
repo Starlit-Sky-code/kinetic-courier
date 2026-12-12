@@ -23,6 +23,7 @@
     <span class="ts"><span class="ts-k">最佳</span><b class="ts-v" id="bestTxt">—</b></span>
   </div>
   <div class="budget-wrap"><span>预算</span><div class="bar" id="bar"><i></i></div><span id="costTxt">0/0</span></div>
+  <button class="top-btn" id="btnSettings" title="设置（显示 / 参数 / 关卡 / 预设题目）">⚙ 设置</button>
   <button class="top-btn" id="btnTut" title="新手教程">🎓 教程</button>
   <button class="top-btn" id="btnMenu" title="开始菜单（Esc 关闭）">☰ 菜单</button>
   <button class="dev-btn" id="btnDev">🔧 开发者</button>
@@ -197,7 +198,6 @@
       <button class="tab" data-panel="tabEM"><svg viewBox="0 0 24 24"><path d="M6 4v10a6 6 0 0 0 12 0V4"/><path d="M6 4h4M14 4h4"/></svg>电磁</button>
       <button class="tab" data-panel="tabCirc"><svg viewBox="0 0 24 24"><path d="M2 12h5"/><circle cx="9.5" cy="12" r="2.2"/><path d="M11.7 12h4.6"/><path d="M18.5 9v6"/><path d="M16.3 12H22"/></svg>电路</button>
       <button class="tab dev" data-panel="tabDev"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>开发</button>
-      <button class="tab" data-panel="tabSet"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置</button>
     </div>
     <div class="dock-hint" id="dockHint">选一个装置，然后在画布上按住拖动</div>
     <div class="dock-acts">
@@ -282,27 +282,6 @@
       </div>
     </div>
 
-    <div class="tab-panel" id="tabSet">
-      <div class="dgrp">
-        <button class="toggle on" id="btnToggleForce">受力分析<span class="ind"></span></button>
-        <button class="toggle on" id="btnToggleBodyForce">受力箭头<span class="ind"></span></button>
-        <button class="toggle on" id="btnToggleField">场<span class="ind"></span></button>
-        <button class="toggle on" id="btnToggleTrail">轨迹<span class="ind"></span></button>
-        <button class="toggle on" id="btnToggleRef">参考线<span class="ind"></span></button>
-      </div>
-      <span class="dsep"></span>
-      <div class="dgrp">
-        <div class="field"><label>弹簧 k</label><input type="range" id="g_k" min="600" max="2600" step="50" value="1300"><span class="pval" id="g_k_v">1300</span></div>
-        <div class="field"><label>带速 v</label><input type="range" id="g_v" min="100" max="700" step="20" value="400"><span class="pval" id="g_v_v">400</span></div>
-        <div class="field"><label>风 F</label><input type="range" id="g_f" min="800" max="5000" step="100" value="2500"><span class="pval" id="g_f_v">2500</span></div>
-        <button class="toggle on" id="btnToggleAutoPause" title="物体连续 3 秒几乎不动时自动暂停">静止暂停<span class="ind"></span></button>
-      </div>
-      <span class="dsep"></span>
-      <div class="dgrp">
-        <div class="dock-row" id="levelList"></div>
-        <button class="sm warn" id="btnToggleEditor">✎ 关卡编辑器</button>
-      </div>
-    </div>
   </div>
 </div>
 
@@ -324,6 +303,81 @@
   <div class="btn-row"><button class="sm" id="ed_drawTerrain">绘制</button><button class="sm danger" id="ed_clearTerrain">清空</button></div>
   <div class="pinfo" id="ed_terrainInfo"></div>
   <div class="btn-row" style="margin-top:10px"><button class="primary" id="ed_save">保存</button><button class="danger" id="ed_delete">删除</button><button class="sm" id="ed_cancel">取消</button></div>
+</div>
+
+<!-- 设置：单独的页面（原来是托盘里的一个分类，太挤） -->
+<div class="settings-page" id="settingsPage" aria-hidden="true">
+  <div class="sp-card">
+    <div class="sp-head">
+      <b>设置</b>
+      <span class="sp-sub">显示 / 参数 / 关卡 / 预设题目</span>
+      <button class="sp-close" id="spClose" title="关闭（Esc）">✕</button>
+    </div>
+
+    <div class="sp-body">
+      <nav class="sp-nav">
+        <button class="sp-tab on" data-sec="spDisplay">显示与运行</button>
+        <button class="sp-tab" data-sec="spParams">全局参数</button>
+        <button class="sp-tab" data-sec="spLevels">关卡</button>
+        <button class="sp-tab" data-sec="spPreset">预设题目</button>
+      </nav>
+
+      <div class="sp-panes">
+        <section class="sp-pane show" id="spDisplay">
+          <div class="section-title">画布上显示什么</div>
+          <div class="sp-grid2">
+            <button class="full toggle on" id="btnToggleForce">受力分析<span class="ind"></span></button>
+            <button class="full toggle on" id="btnToggleBodyForce">物体受力箭头<span class="ind"></span></button>
+            <button class="full toggle on" id="btnToggleField">场可视化<span class="ind"></span></button>
+            <button class="full toggle on" id="btnToggleTrail">运动轨迹<span class="ind"></span></button>
+            <button class="full toggle on" id="btnToggleRef">参考线<span class="ind"></span></button>
+          </div>
+          <div class="section-title section-gap">运行</div>
+          <button class="full toggle on" id="btnToggleAutoPause" title="物体连续 3 秒几乎不动时自动暂停">静止 3 秒自动暂停<span class="ind"></span></button>
+        </section>
+
+        <section class="sp-pane" id="spParams">
+          <div class="section-title">全局参数</div>
+          <div class="field"><label>弹簧 k</label><input type="range" id="g_k" min="600" max="2600" step="50" value="1300"><span class="pval" id="g_k_v">1300</span></div>
+          <div class="field"><label>传送带 v</label><input type="range" id="g_v" min="100" max="700" step="20" value="400"><span class="pval" id="g_v_v">400</span></div>
+          <div class="field"><label>风扇 F</label><input type="range" id="g_f" min="800" max="5000" step="100" value="2500"><span class="pval" id="g_f_v">2500</span></div>
+          <div class="sp-tip">拖动即时生效，改完直接回画布试。这些值只影响新放置的装置。</div>
+        </section>
+
+        <section class="sp-pane" id="spLevels">
+          <div class="section-title">关卡列表</div>
+          <div id="levelList"></div>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="warn" id="btnToggleEditor">✎ 关卡编辑器</button>
+          </div>
+        </section>
+
+        <section class="sp-pane" id="spPreset">
+          <div class="preset-wrap">
+            <div class="preset-list" id="presetList"></div>
+            <div class="preset-edit">
+              <div class="field"><label>标题</label><input type="text" id="pr_title" placeholder="例如：斜面下滑"></div>
+              <div class="field"><label>关键词</label><input type="text" id="pr_keys" placeholder="逗号分隔：斜面, 下滑, 摩擦"></div>
+              <div class="section-title section-gap">推理过程（一行一条，会逐条吐出来）</div>
+              <textarea id="pr_reasoning" rows="5" placeholder="先看题目给的条件……"></textarea>
+              <div class="section-title section-gap">答案正文（支持 **粗体**、行内公式）</div>
+              <textarea id="pr_answer" rows="7" placeholder="**受力分析**：……"></textarea>
+              <div class="btn-row" style="margin-top:8px">
+                <button class="primary" id="pr_save">保存</button>
+                <button id="pr_add">新建一条</button>
+                <button class="danger" id="pr_del">删除</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="sp-foot">
+      <span id="spFoot">设置与预设题目都保存在这台机器的浏览器里，不上传。</span>
+      <button class="sm" id="spResetPresets">预设恢复默认</button>
+    </div>
+  </div>
 </div>
 
 <!-- 成功弹窗 -->

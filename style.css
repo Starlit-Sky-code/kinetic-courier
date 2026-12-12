@@ -326,8 +326,6 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:960/600;border-radius:v
 .dock button.sm{height:36px;min-height:36px;padding:0 13px;font-size:11.5px;border-radius:10px}
 .dock button.full{width:auto}
 .dock textarea{flex:0 0 320px;height:38px;min-height:38px;padding:9px 11px;font-size:10.5px;line-height:1.4;resize:none}
-.dock #levelList{display:flex;gap:5px;overflow-x:auto;max-width:360px;scrollbar-width:thin;flex:0 0 auto}
-.dock #levelList>button{height:34px;min-height:34px;padding:0 11px;font-size:10.5px;white-space:nowrap;width:auto;flex:0 0 auto}
 
 /* 关卡编辑器浮层：托盘太窄放不下表单，单独浮出来 */
 .editor-pop{
@@ -756,9 +754,76 @@ body.mode-learn .top-stats,body.mode-learn .budget-wrap{display:none}
   .dock .field input[type=range]{width:88px}
   .dock .toggle{height:34px;min-height:34px;padding:0 9px}
   .dock button.sm{height:32px;min-height:32px;padding:0 10px}
-  .dock #levelList{max-width:280px}
   .dock textarea{flex:0 0 240px}
 }
+
+/* ===================================================================
+   设置：单独的一页（原来挤在底部托盘里，装不下也看不清）
+   =================================================================== */
+.settings-page{
+  position:fixed;inset:0;z-index:60;display:none;
+  align-items:center;justify-content:center;padding:20px;
+  background:rgba(24,30,42,.42);
+}
+.settings-page.show{display:flex;animation:spIn .18s var(--ease-out)}
+@keyframes spIn{from{opacity:0}to{opacity:1}}
+.sp-card{
+  width:min(980px,100%);height:min(760px,100%);
+  display:flex;flex-direction:column;
+  background:var(--bg);box-shadow:var(--sh-rl);border-radius:var(--r-lg);
+  overflow:hidden;
+}
+.sp-head{display:flex;align-items:baseline;gap:10px;padding:14px 18px 12px;border-bottom:1px solid rgba(163,177,198,.4);flex:0 0 auto}
+.sp-head b{font-size:16px;font-weight:800;letter-spacing:.4px}
+.sp-sub{font-size:11.5px;color:var(--text-mute)}
+.sp-close{margin-left:auto;width:28px;height:28px;min-height:0;padding:0;border-radius:8px;background:transparent;box-shadow:none;border:none;color:var(--text-mute);font-size:14px;cursor:pointer}
+.sp-close:hover{background:rgba(58,69,83,.09);color:var(--red-deep)}
+.sp-body{flex:1;min-height:0;display:flex;gap:14px;padding:14px 18px}
+.sp-nav{flex:0 0 132px;display:flex;flex-direction:column;gap:4px}
+.sp-tab{
+  text-align:left;justify-content:flex-start;min-height:34px;padding:0 12px;
+  font-size:12px;font-weight:600;color:var(--text-dim);background:transparent;box-shadow:none;border:none;border-radius:9px;cursor:pointer;
+}
+.sp-tab:hover{color:var(--text);background:rgba(58,69,83,.05);box-shadow:none}
+.sp-tab.on{background:var(--bg);box-shadow:var(--sh-is);color:var(--accent-deep)}
+.sp-panes{flex:1;min-width:0;min-height:0;position:relative}
+.sp-pane{display:none;height:100%;overflow-y:auto;padding:2px 6px 8px 2px;scrollbar-width:thin}
+.sp-pane.show{display:block;animation:slideDown .2s var(--ease)}
+.sp-pane::-webkit-scrollbar{width:6px}
+.sp-pane::-webkit-scrollbar-thumb{background:var(--dark);border-radius:3px}
+.sp-grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.sp-grid2>button{margin-bottom:0}
+.sp-tip{margin-top:10px;font-size:11px;line-height:1.65;color:var(--text-mute);padding:8px 10px;border-radius:9px;background:var(--bg);box-shadow:var(--sh-is)}
+.sp-pane .field{margin-bottom:12px}
+.sp-pane .field label{flex:0 0 76px}
+.sp-pane .section-title{margin:14px 0 8px}
+.sp-pane .section-title:first-child{margin-top:2px}
+.sp-foot{display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid rgba(163,177,198,.4);font-size:11px;color:var(--text-mute);flex:0 0 auto}
+.sp-foot button{margin-left:auto;min-height:30px;font-size:11px}
+
+/* 预设题目：左列表 + 右编辑 */
+.preset-wrap{display:flex;gap:12px;height:100%;min-height:0}
+.preset-list{flex:0 0 208px;display:flex;flex-direction:column;gap:5px;overflow-y:auto;scrollbar-width:thin;padding-right:2px}
+.preset-list::-webkit-scrollbar{width:5px}
+.preset-list::-webkit-scrollbar-thumb{background:var(--dark);border-radius:3px}
+.preset-item{
+  text-align:left;justify-content:flex-start;min-height:34px;padding:0 10px;
+  font-size:11.5px;font-weight:600;color:var(--text-dim);border-radius:9px;
+  background:var(--bg);box-shadow:var(--sh-rs);border:none;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.preset-item:hover{box-shadow:var(--sh-rm);color:var(--text)}
+.preset-item.on{box-shadow:var(--sh-is);color:var(--accent-deep)}
+.preset-item .pi-n{display:inline-block;width:16px;color:var(--text-mute);font-family:var(--f-mono);font-size:10px}
+.preset-edit{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding-right:4px}
+.preset-edit>.section-title,.preset-edit>.field,.preset-edit>.btn-row{flex:0 0 auto}
+.preset-edit>.section-title{margin:10px 0 6px}
+.preset-edit>.field{margin-bottom:8px}
+.preset-edit .btn-row{margin-top:auto;padding-top:8px}
+.preset-edit textarea{width:100%;font-size:11px;line-height:1.6;resize:none}
+#pr_reasoning{flex:0 0 auto;min-height:76px;max-height:132px;resize:vertical}
+#pr_answer{flex:1 1 auto;min-height:96px}
+.preset-edit .field{margin-bottom:9px}
+.sp-empty{font-size:11px;color:var(--text-mute);padding:10px 4px}
 
 /* 响应式 */
 @media (max-width: 1400px) {
