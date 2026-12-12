@@ -3950,17 +3950,49 @@ function learnEnter(){
   if(document.body&&document.body.classList)document.body.classList.add('mode-learn');
   document.querySelectorAll('.ms').forEach(b=>b.classList.toggle('on',b.dataset.mode==='learn'));
   hideModal();closeStartMenu();
+  const panel=$('learnPanel');if(panel)panel.classList.add('show');
   if(!AI.seeded){AI.seeded=true;const b=aiBubble('bot');if(b)aiText(b,AI_GREET);}
-  relayout();
-  const input=$('aiInput');if(input)setTimeout(()=>input.focus(),50);
+  aiScroll();
+  const input=$('aiInput');if(input&&window.innerWidth>720)setTimeout(()=>input.focus(),50);
 }
 function learnExit(){
   state.learnOn=false;
   if(document.body&&document.body.classList)document.body.classList.remove('mode-learn');
   document.querySelectorAll('.ms').forEach(b=>b.classList.toggle('on',b.dataset.mode==='play'));
+  const panel=$('learnPanel');if(panel)panel.classList.remove('show');
   loadLevel(state.li);
-  relayout();
 }
+/* 悬浮窗：按住标题栏拖走，收起只留一条标题 */
+(function(){
+  const head=$('aiFloatHead'),el=$('learnPanel');
+  if(!head||!el)return;
+  let drag=null;
+  head.addEventListener('pointerdown',e=>{
+    if(e.target&&e.target.closest&&e.target.closest('button'))return;
+    const r=el.getBoundingClientRect();
+    drag={ox:e.clientX-r.left,oy:e.clientY-r.top};
+    el.style.left=r.left+'px';el.style.top=r.top+'px';
+    el.style.right='auto';el.style.bottom='auto';
+    try{head.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  const move=e=>{
+    if(!drag)return;
+    const w=el.offsetWidth,h=el.offsetHeight;
+    el.style.left=Math.max(8,Math.min(window.innerWidth-w-8,e.clientX-drag.ox))+'px';
+    el.style.top=Math.max(8,Math.min(window.innerHeight-h-8,e.clientY-drag.oy))+'px';
+  };
+  window.addEventListener('pointermove',move);
+  window.addEventListener('pointerup',()=>{drag=null;});
+  window.addEventListener('pointercancel',()=>{drag=null;});
+  const min=$('aiMin');
+  if(min)min.addEventListener('click',()=>{
+    el.classList.toggle('collapsed');
+    min.textContent=el.classList.contains('collapsed')?'＋':'–';
+    if(!el.classList.contains('collapsed'))aiScroll();
+  });
+  const close=$('aiClose');
+  if(close)close.addEventListener('click',()=>learnExit());
+})();
 
 /* 图片附件：读进来 → 缩到 ≤1024px → 存 dataURL */
 function aiClearImage(){

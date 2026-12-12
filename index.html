@@ -172,20 +172,6 @@
     </div>
   </aside>
 
-  <aside class="learn-panel" id="learnPanel">
-    <div class="ai-head"><span class="ai-dot"></span><b>AI 助教</b><span class="ai-sub">推理过程实时展开</span></div>
-    <div class="ai-log" id="aiLog"></div>
-    <div class="ai-attach" id="aiAttach" hidden>
-      <img id="aiThumb" alt="题目图片">
-      <button id="aiClear" title="移除">✕</button>
-    </div>
-    <div class="ai-compose">
-      <button class="ai-plus" id="aiPlus" title="上传题目图片">＋</button>
-      <input type="file" id="aiFile" accept="image/*" hidden>
-      <textarea id="aiInput" rows="1" placeholder="问一道题（斜面 / 弹簧 / 电路），或点 ＋ 上传题目图片"></textarea>
-      <button id="aiSend">发送</button>
-    </div>
-  </aside>
 </div>
 
 <!-- 底部托盘：装置库（原来在右侧栏里） -->
@@ -376,6 +362,29 @@
     <div class="sp-foot">
       <span id="spFoot">设置与预设题目都保存在这台机器的浏览器里，不上传。</span>
       <button class="sm" id="spResetPresets">预设恢复默认</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI 助教：小型悬浮窗（不占布局，可拖动 / 收起） -->
+<div class="ai-float" id="learnPanel">
+  <div class="ai-float-head" id="aiFloatHead" title="按住拖动">
+    <span class="ai-dot"></span><b>AI 助教</b>
+    <span class="ai-sub">学习模式</span>
+    <button class="ai-mini" id="aiMin" title="收起 / 展开">–</button>
+    <button class="ai-mini" id="aiClose" title="关闭（回到娱乐模式）">✕</button>
+  </div>
+  <div class="ai-float-body" id="aiFloatBody">
+    <div class="ai-log" id="aiLog"></div>
+    <div class="ai-attach" id="aiAttach" hidden>
+      <img id="aiThumb" alt="题目图片">
+      <button id="aiClear" title="移除">✕</button>
+    </div>
+    <div class="ai-compose">
+      <button class="ai-plus" id="aiPlus" title="上传题目图片">＋</button>
+      <input type="file" id="aiFile" accept="image/*" hidden>
+      <textarea id="aiInput" rows="1" placeholder="问一道题，或点 ＋ 上传题目图片"></textarea>
+      <button id="aiSend">发送</button>
     </div>
   </div>
 </div>
