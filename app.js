@@ -3836,7 +3836,7 @@ window.addEventListener('resize',()=>{
 /* ============ 学习模式：AI 对话窗口 ============ */
 const AI_ENDPOINT='http://127.0.0.1:8899/api/ask';
 const AI_TIMEOUT=300000;   /* 5 分钟：视觉模型读图 + 重问一次会很久 */
-const AI={busy:false,seeded:false,image:''};
+const AI={busy:false,seeded:false,image:'',rotate:0};
 /* 当前画布摘要：让模型知道左边有什么，而不是说"我看不到画面" */
 function aiSceneSummary(){
   const lv=currentLevel()||{};
@@ -3978,6 +3978,8 @@ function aiPickImage(file){
       AI.image=cv.toDataURL('image/jpeg',0.85);
       const th=$('aiThumb');if(th)th.src=AI.image;
       const box=$('aiAttach');if(box)box.hidden=false;
+      /* 传完直接加载预设例题：不用再敲字、再点一次发送 */
+      setTimeout(()=>{if(!AI.busy)aiSend({auto:true});},60);
     };
     img.src=reader.result;
   };
@@ -4106,6 +4108,15 @@ function aiPickCase(text,hasImage){
     if(s>score){score=s;best=c;}
   }
   if(best)return{case:best,matched:true};
+  /* 只传了图片、又没文字可匹配：轮流播题库里的例题（上传即出演示） */
+  if(hasImage&&!t.trim()){
+    const pool=DEMO_CASES.filter(c=>c.id!=='generic');
+    if(pool.length){
+      const c=pool[AI.rotate%pool.length];
+      AI.rotate=(AI.rotate+1)%pool.length;
+      return{case:c,matched:false,preset:true};
+    }
+  }
   /* 没命中：像物理题就给通用解法，完全不像物理就直说 */
   const looksPhysics=hasImage||PHYS_HINTS.some(k=>t.includes(k));
   const generic=DEMO_CASES.find(c=>c.id==='generic');
@@ -4113,23 +4124,37 @@ function aiPickCase(text,hasImage){
 }
 const aiSleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 
-async function aiSend(){
+async function aiSend(opts){
   if(AI.busy)return;
   const input=$('aiInput');if(!input)return;
-  const text=(input.value||'').trim();if(!text)return;
+  const auto=Boolean(opts&&opts.auto);
+  const text=(input.value||'').trim();
+  const pic=AI.image;
+  if(!text&&!pic)return;
   input.value='';input.style.height='';
   AI.busy=true;const btn=$('aiSend');if(btn)btn.disabled=true;
 
-  const mine=aiBubble('me');if(mine)aiText(mine,text);
+  const mine=aiBubble('me');
+  if(mine){
+    if(text)aiText(mine,text);
+    else if(pic){
+      /* 只传了图：气泡里直接放缩略图，比写一行"（图片）"清楚 */
+      const im=document.createElement('img');
+      im.className='ai-shot';im.alt='题目图片';im.src=pic;
+      mine.appendChild(im);
+    }
+  }
   const box=aiBubble('bot');
   if(!box){AI.busy=false;if(btn)btn.disabled=false;return;}
   /* 先放一个占位，别让气泡空着 */
   const wait=document.createElement('div');
-  wait.className='ai-text ai-wait';wait.textContent='思考中…';
+  wait.className='ai-text ai-wait';
+  const waitText=auto?'正在读这张图…':'思考中…';
+  wait.textContent=waitText;
   box.appendChild(wait);
   const t0=Date.now();
-  const tick=setInterval(()=>{wait.textContent='思考中… '+Math.round((Date.now()-t0)/1000)+'s';},1000);
-  const img=AI.image;aiClearImage();          /* 图片立刻释放，不等结果 */
+  const tick=setInterval(()=>{wait.textContent=waitText+' '+Math.round((Date.now()-t0)/1000)+'s';},1000);
+  const img=pic;aiClearImage();               /* 图片立刻释放，不等结果 */
   if(!AI_LIVE){return aiSendDemo(text,img,box,wait);}
   /* 视觉模型没有 reasoning 流，就先不建 Thought Line，免得只剩一个空的折叠头 */
   let tl=null;
